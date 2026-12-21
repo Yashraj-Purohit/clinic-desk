@@ -1,0 +1,19 @@
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .no-print-bg {
+    background: none !important;
+  }
+  .setup-card {
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

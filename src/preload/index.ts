@@ -1,10 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type ClinicApi } from '@shared/ipc'
+import { CHANNELS, type Channel, type ClinicBridge } from '@shared/ipc'
 
-const api: ClinicApi = {
-  system: {
-    status: () => ipcRenderer.invoke(IPC.systemStatus)
+const allowed = new Set<string>(CHANNELS)
+
+const bridge: ClinicBridge = {
+  invoke(channel: Channel, ...args: unknown[]) {
+    if (!allowed.has(channel)) return Promise.resolve({ ok: false, code: 'FORBIDDEN', message: 'Unknown request' })
+    return ipcRenderer.invoke(channel, ...args)
   }
 }
 
-contextBridge.exposeInMainWorld('clinic', api)
+contextBridge.exposeInMainWorld('clinic', bridge)

@@ -19,7 +19,8 @@
     "dist:dir": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win --x64",
     "postinstall": "install-electron && electron-builder install-app-deps",
-    "smoke": "electron-vite build && electron . --smoke-test=out/smoke.png"
+    "smoke": "electron-vite build && electron . --smoke-test=out/smoke.png",
+    "e2e": "electron-vite build && tsx scripts/e2e.ts"
   },
   "dependencies": {
     "@electron-toolkit/preload": "3.0.2",
@@ -43,6 +44,7 @@
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "fast-check": "5.0.1",
+    "playwright-core": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.8",

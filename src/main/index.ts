@@ -5,6 +5,7 @@ import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { openClinicDatabase } from './database'
 import { registerIpc } from './ipc'
+import { Session } from './session'
 import { startAutoUpdates } from './updater'
 import type { Database } from './db/open'
 
@@ -93,11 +94,11 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
 
-    let newRecoveryKey: string | null = null
+    let key: string
     try {
       const opened = openClinicDatabase()
       db = opened.db
-      newRecoveryKey = opened.newRecoveryKey
+      key = opened.key
       log.info(`Data file: ${opened.file}`)
     } catch (error) {
       log.error('Could not open the clinic data', error)
@@ -109,22 +110,9 @@ if (!app.requestSingleInstanceLock()) {
       return
     }
 
-    registerIpc(db, isAppUrl)
+    // The desk locks after 20 minutes with nothing done; sign in again to continue.
+    registerIpc({ db, session: new Session(20 * 60 * 1000), recoveryKey: key, isAppUrl })
     createWindow()
-
-    if (newRecoveryKey && mainWindow) {
-      // Phase 1 replaces this with a setup screen that prints the key. Until then, show it once.
-      const key = newRecoveryKey
-      mainWindow.once('show', () => {
-        dialog.showMessageBox(mainWindow!, {
-          type: 'warning',
-          title: 'Write down the recovery key',
-          message: 'Write this recovery key on paper and keep it safe.',
-          detail: `${key}\n\nIt is the only way to open the clinic's backups on another computer. It will not be shown again.`,
-          buttons: ['I have written it down']
-        })
-      })
-    }
 
     if (app.isPackaged && process.platform === 'win32') {
       app.setLoginItemSettings({ openAtLogin: true })

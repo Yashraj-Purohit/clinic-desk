@@ -1,6 +1,6 @@
 /** Helpers for matching patients: used for search and duplicate warnings. */
 
-const TITLES = /^(dr|mr|mrs|ms|miss|master|baby|smt|shri|sri|kumari)\.?\s+/
+const TITLES = /^(dr|mr|mrs|ms|miss|master|baby|smt|shri|sri|kumari)\.?(\s+|$)/
 
 /** "  Mrs. Priya  SHARMA " → "priya sharma". */
 export function normalizeName(name: string): string {
@@ -10,7 +10,7 @@ export function normalizeName(name: string): string {
     .replace(/[.,'’`-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  while (TITLES.test(n)) n = n.replace(TITLES, '')
+  while (n && TITLES.test(n)) n = n.replace(TITLES, '')
   return n
 }
 
@@ -36,4 +36,52 @@ export function isIndianMobile(normalized: string): boolean {
  */
 export function isSyntheticMobile(normalized: string): boolean {
   return /^5\d{9}$/.test(normalized)
+}
+
+export type Gender = 'female' | 'male' | 'other'
+
+/** What the registration and edit forms send. Give a date of birth, or an age if it isn't known. */
+export interface PatientInput {
+  fullName: string
+  gender: Gender
+  dob: string | null
+  age: number | null
+  mobile: string
+  whatsappConsent: boolean
+}
+
+export interface DuplicateCandidate {
+  id: number
+  patientCode: string
+  fullName: string
+  mobile: string
+  age: number | null
+  reasons: string[]
+}
+
+export interface PatientSummary {
+  id: number
+  patientCode: string
+  fullName: string
+  gender: Gender
+  age: number | null
+  mobile: string
+  lastVisit: string | null
+}
+
+export interface PatientVisit {
+  id: number
+  refNo: string
+  startsAt: string
+  status: string
+  services: string
+  totalPaise: number
+}
+
+export interface PatientDetail extends PatientSummary {
+  dob: string | null
+  ageAtRegistration: number | null
+  registeredAt: string
+  whatsappConsent: boolean
+  visits: PatientVisit[]
 }

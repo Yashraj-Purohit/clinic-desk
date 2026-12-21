@@ -45,7 +45,6 @@ CREATE TABLE patients (
   gender              TEXT NOT NULL CHECK (gender IN ('female', 'male', 'other')),
   mobile              TEXT NOT NULL,
   mobile_norm         TEXT NOT NULL CHECK (length(mobile_norm) = 10 AND mobile_norm NOT GLOB '*[^0-9]*'),
-  address             TEXT,
   registered_at       TEXT NOT NULL,
   merged_into_id      INTEGER REFERENCES patients (id),
   created_by          INTEGER REFERENCES users (id),

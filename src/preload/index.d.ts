@@ -1,7 +1,8 @@
-import type { ClinicApi } from '@shared/ipc'
+import type { ClinicBridge } from '@shared/ipc'
 
 declare global {
   interface Window {
-    clinic: ClinicApi
+    /** Missing when the screens are opened in a plain web browser. */
+    clinic?: ClinicBridge
   }
 }

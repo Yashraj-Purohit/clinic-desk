@@ -55,7 +55,8 @@ const insert = db.transaction(() => {
     gstin: '36AAAAA0000A1Z5',
     patient_prefix: 'DC',
     invoice_prefix: 'DC',
-    synthetic_data: 'true'
+    synthetic_data: 'true',
+    recovery_key_confirmed: 'true'
   })) setting.run(k, v)
 
   db.prepare("INSERT INTO users (username, full_name, password_hash, role) VALUES ('admin', 'Sample Admin', ?, 'admin')").run(adminHash)
@@ -99,8 +100,8 @@ const insert = db.transaction(() => {
 
   // Patients -----------------------------------------------------------------
   const patientInsert = db.prepare(
-    `INSERT INTO patients (patient_code, full_name, name_norm, dob, age_at_registration, gender, mobile, mobile_norm, address, registered_at, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO patients (patient_code, full_name, name_norm, dob, age_at_registration, gender, mobile, mobile_norm, registered_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   const consentInsert = db.prepare(
     "INSERT INTO patient_consents (patient_id, channel, granted_at, method, captured_by) VALUES (?, 'whatsapp', ?, 'verbal', ?)"
@@ -126,7 +127,6 @@ const insert = db.transaction(() => {
       sex,
       `${mobile.slice(0, 5)} ${mobile.slice(5)}`,
       mobile,
-      `${faker.location.streetAddress()}, Hyderabad`,
       registered.toISOString(),
       managerId
     ).lastInsertRowid as number

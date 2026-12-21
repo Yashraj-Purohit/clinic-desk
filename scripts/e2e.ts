@@ -1,0 +1,174 @@
+/**
+ * Drives the real app window through Phase 1 flows and saves screenshots to out/e2e/.
+ * Uses throwaway databases in dev-data/ with synthetic data only.
+ *
+ *   npm run e2e        # builds first
+ */
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { DEV_DB_KEY } from '../src/main/dev'
+
+const OUT = resolve('out/e2e')
+mkdirSync(OUT, { recursive: true })
+let step = 0
+let failures = 0
+
+async function launch(dbRelative: string): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({
+    args: ['.'],
+    env: { ...process.env, CLINIC_DEV_DB: dbRelative, ELECTRON_RENDERER_URL: '' }
+  })
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(15000)
+  await page.setViewportSize({ width: 1366, height: 820 })
+  return { app, page }
+}
+
+async function shot(page: Page, name: string): Promise<void> {
+  step++
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: `${OUT}/${String(step).padStart(2, '0')}-${name}.png` })
+}
+
+async function check(label: string, fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn()
+    console.log(`  ✓ ${label}`)
+  } catch (error) {
+    failures++
+    console.log(`  ✗ ${label}\n    ${String(error).split('\n')[0]}`)
+  }
+}
+
+function freshDb(name: string): string {
+  const rel = `dev-data/${name}`
+  for (const suffix of ['', '-wal', '-shm']) if (existsSync(rel + suffix)) rmSync(rel + suffix)
+  return rel
+}
+
+// 1. First run on an empty database ----------------------------------------------------------
+console.log('First-run setup')
+{
+  const { app, page } = await launch(freshDb('e2e-setup.db'))
+  await check('setup screen appears', () => page.getByText('Welcome to Clinic Desk').waitFor())
+  await page.getByLabel('Clinic name').fill('Sample Skin Clinic')
+  await page.getByLabel('Your name').fill('Sample Admin')
+  await page.getByLabel('User name').fill('admin')
+  await page.getByLabel(/^Password(?! again)/).fill('admin-pass-1')
+  await page.getByLabel('Password again').fill('admin-pass-1')
+  await shot(page, 'setup-account')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await check('recovery key is shown', () => page.getByText(DEV_DB_KEY.split('-').slice(0, 4).join(' ')).waitFor())
+  await shot(page, 'setup-recovery-key')
+  await page.getByLabel('Type the key from your paper copy').fill('wrong key')
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await check('a wrong key is refused', () => page.getByText('doesn’t match the recovery key').waitFor())
+  await page.getByLabel('Type the key from your paper copy').fill(DEV_DB_KEY.toLowerCase().replace(/-/g, ' '))
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await check('Today board opens after setup', () => page.getByText(/Sample Skin Clinic/).waitFor())
+  await shot(page, 'dashboard-after-setup')
+
+  // Staff and roles
+  await check('menu is on the left by default', () => page.getByRole('navigation').getByText('Daily closing').waitFor())
+  await page.getByRole('navigation').getByText('Staff', { exact: true }).click()
+  await page.getByRole('button', { name: 'Add staff' }).click()
+  const staffDialog = page.getByRole('dialog')
+  await staffDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Sample Manager')
+  await staffDialog.getByRole('textbox', { name: 'User name' }).fill('manager')
+  await staffDialog.getByLabel(/First password/).fill('desk-pass-1')
+  await staffDialog.getByRole('button', { name: 'Save' }).click()
+  await check('reception user added', () => page.getByRole('cell', { name: 'manager', exact: true }).waitFor())
+  await shot(page, 'staff')
+
+  // Menu position: switch to the top, check the Admin menu there, switch back
+  await page.getByLabel('Account menu').click()
+  await page.getByRole('menuitem', { name: 'Across the top' }).click()
+  await page.getByRole('navigation').getByText('Admin').click()
+  await check('top menu has Admin pages in a dropdown', () => page.getByRole('menuitem', { name: 'Services & prices' }).waitFor())
+  await page.keyboard.press('Escape')
+  await shot(page, 'menu-on-top')
+  await page.getByLabel('Account menu').click()
+  await page.getByRole('menuitem', { name: 'On the left' }).click()
+  await check('back to the left menu', () => page.getByRole('navigation').getByText('Services & prices').waitFor())
+
+  // Register a patient, then trip the duplicate check
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await page.getByRole('button', { name: 'New patient' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Mrs. Priya Sharma')
+  await dialog.getByText('Female', { exact: true }).click()
+  await dialog.getByRole('textbox', { name: 'Date of birth' }).fill('1990-05-14')
+  await dialog.getByRole('textbox', { name: 'Mobile number' }).fill('55000 12345')
+  await dialog.getByLabel(/agrees to appointment messages/).check()
+  await shot(page, 'patient-form')
+  await dialog.getByRole('button', { name: 'Register patient' }).click()
+  await check('patient registered with ID DC-000001', () => page.getByText('DC-000001').first().waitFor())
+  await shot(page, 'patient-detail-new')
+
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await page.getByRole('button', { name: 'New patient' }).click()
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Anika Sharma')
+  await dialog.getByText('Female', { exact: true }).click()
+  await dialog.getByText('Age only').click()
+  await dialog.getByLabel('Age in years').fill('8')
+  await dialog.getByRole('textbox', { name: 'Mobile number' }).fill('5500012345')
+  await dialog.getByRole('button', { name: 'Register patient' }).click()
+  await check('shared mobile triggers the duplicate check', () => page.getByText('This patient may already be registered').waitFor())
+  await shot(page, 'patient-duplicate')
+  await page.getByRole('button', { name: /different person/ }).click()
+  await check('confirmed as a different person', () => page.getByText('DC-000002').first().waitFor())
+
+  // Sign out and back in as reception
+  await page.getByText('Sample Admin').click()
+  await page.getByText('Sign out').click()
+  await page.getByLabel('User name').fill('manager')
+  await page.getByLabel(/^Password/).fill('wrong-pass')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await check('wrong password refused', () => page.getByText('Wrong user name or password').waitFor())
+  await page.getByLabel(/^Password/).fill('desk-pass-1')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await check('reception signs in', () => page.getByText('Reception', { exact: true }).waitFor())
+  await check('reception does not see Admin pages', async () => {
+    if ((await page.getByRole('navigation').getByText('Staff', { exact: true }).count()) > 0) throw new Error('Admin pages visible')
+  })
+  await shot(page, 'reception-dashboard')
+  await app.close()
+}
+
+// 2. The seeded synthetic database --------------------------------------------------------------
+console.log('Seeded data')
+{
+  const { app, page } = await launch('dev-data/clinic-dev.db')
+  await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 20000 })
+  await page.getByLabel('User name').fill('manager')
+  await page.getByLabel(/^Password/).fill('manager-dev-1')
+  await shot(page, 'login')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await check('manager signs in to the seeded data', () => page.getByText('Sample Manager').waitFor({ timeout: 20000 }))
+  await check('Today board lists today’s appointments', () => page.getByRole('row').nth(3).waitFor())
+  await shot(page, 'today-board')
+  await page.getByRole('tab', { name: /Completed/ }).click()
+  await check('status tabs filter the list', async () => {
+    const pills = await page.getByRole('row').locator('td:nth-child(4)').allInnerTexts()
+    if (pills.some((t) => !/Completed/i.test(t))) throw new Error(`unexpected statuses: ${pills.join(', ')}`)
+  })
+  await page.getByLabel('Find a patient').fill('DC-000005')
+  await check('top-bar search finds a patient', () => page.getByRole('option').first().waitFor())
+  await shot(page, 'header-search')
+  await page.getByRole('option').first().click()
+  await check('opens the patient page', () => page.getByText('DC-000005').first().waitFor())
+  await shot(page, 'patient-from-search')
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await check('patient list loads', () => page.getByRole('row').nth(5).waitFor())
+  await page.getByLabel('Search patients').fill('DC-000003')
+  await check('search by patient ID', () => page.getByRole('row').nth(1).getByText('DC-000003').waitFor())
+  await shot(page, 'patient-search')
+  await page.keyboard.press('Enter')
+  await check('patient detail shows visits', () => page.getByRole('heading', { name: 'Visits' }).waitFor())
+  await shot(page, 'patient-detail-seeded')
+  await app.close()
+}
+
+console.log(failures ? `\n${failures} check(s) failed. Screenshots in ${OUT}` : `\nAll checks passed. Screenshots in ${OUT}`)
+process.exit(failures ? 1 : 0)

@@ -1,14 +1,21 @@
-import { Card, Stack, Text, Title } from '@mantine/core'
+import { Card, Stack, Text, ThemeIcon } from '@mantine/core'
+import { IconTools } from '@tabler/icons-react'
+import { PageHeader } from '../components/ui'
 
 export function ComingSoon({ title, description }: { title: string; description: string }) {
   return (
-    <Stack gap="md" maw={720}>
-      <Title order={1}>{title}</Title>
-      <Card withBorder padding="lg">
-        <Text>{description}</Text>
-        <Text size="sm" c="dimmed" mt="sm">
-          Built in phase 1.
-        </Text>
+    <Stack gap="lg">
+      <PageHeader title={title} />
+      <Card>
+        <Stack align="center" gap="sm" py={48} maw={520} mx="auto" ta="center">
+          <ThemeIcon size={56} radius="xl" variant="light" color="gray">
+            <IconTools size={28} />
+          </ThemeIcon>
+          <Text fw={600} size="lg">
+            Coming in phase 1
+          </Text>
+          <Text c="dimmed">{description}</Text>
+        </Stack>
       </Card>
     </Stack>
   )

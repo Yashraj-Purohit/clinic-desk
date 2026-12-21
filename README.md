@@ -8,7 +8,9 @@ The plan this follows: https://claude.ai/artifact/KAT3ACud5sfNFBqosxT2Pf
 
 ## Status
 
-Phase 0 (foundations) is done. Screens other than the dashboard are placeholders until phase 1.
+Phase 0 (foundations) is done. Phase 1 in progress: sign-in, first-run setup with the recovery key,
+staff accounts and roles, and patients (register, duplicate check, search, edit, visit history)
+work. Appointments, billing, the daily closing report and backups come next.
 
 ## Development (macOS)
 
@@ -22,9 +24,13 @@ npm run dev          # run the app with live reload
 npm test             # unit and database tests
 npm run typecheck
 npm run smoke        # build, open the app once, save out/smoke.png, quit
+npm run e2e          # drive the real app window through setup, staff, patients; screenshots in out/e2e/
 ```
 
-Dev logins after seeding are in `scripts/seed.ts`. The dev database uses the public key in
+Close any running copy of the app before `npm run e2e` (only one copy can run at a time).
+To try first-run setup by hand: `CLINIC_DEV_DB=dev-data/fresh.db npm run dev`.
+
+Dev logins after seeding: `admin` / `admin-dev-1` and `manager` / `manager-dev-1` (reception). The dev database uses the public key in
 `src/main/dev.ts`; a packaged app makes its own key and keeps it in Windows secure storage.
 
 ## Layout

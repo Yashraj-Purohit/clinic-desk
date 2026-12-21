@@ -16,34 +16,37 @@ export class MissingKeyError extends Error {
 export interface OpenedDatabase {
   db: Database
   file: string
-  /** Set only when a brand-new database was created; the setup screen must show it once. */
-  newRecoveryKey: string | null
+  /** Kept in memory only, so first-run setup can show it until it is confirmed. */
+  key: string
 }
 
 /**
- * Development: the synthetic database in dev-data/, with the public dev key.
+ * Development: the synthetic database in dev-data/ with the public dev key. Set CLINIC_DEV_DB
+ * (e.g. dev-data/fresh.db) to try first-run setup on an empty file.
  * Packaged app: %APPDATA%/Clinic Desk/data/clinic.db, with its key kept by Windows.
  */
 export function openClinicDatabase(): OpenedDatabase {
   if (!app.isPackaged) {
-    const file = resolve(app.getAppPath(), DEV_DB_RELATIVE_PATH)
+    const relative = process.env.CLINIC_DEV_DB ?? DEV_DB_RELATIVE_PATH
+    if (!relative.startsWith('dev-data/')) throw new Error('CLINIC_DEV_DB must be inside dev-data/')
+    const file = resolve(app.getAppPath(), relative)
     const db = openDatabase(file, DEV_DB_KEY)
     migrate(db)
-    return { db, file, newRecoveryKey: null }
+    // Development databases only ever hold invented patients.
+    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('synthetic_data', 'true')").run()
+    return { db, file, key: DEV_DB_KEY }
   }
 
   const dataDir = join(app.getPath('userData'), 'data')
   const file = join(dataDir, 'clinic.db')
   const keyFile = join(dataDir, 'key.bin')
   let key = loadProtectedKey(keyFile, safeStorage)
-  let newRecoveryKey: string | null = null
   if (!key) {
     if (existsSync(file)) throw new MissingKeyError()
     key = generateRecoveryKey()
     saveProtectedKey(keyFile, key, safeStorage)
-    newRecoveryKey = key
   }
   const db = openDatabase(file, key)
   migrate(db)
-  return { db, file, newRecoveryKey }
+  return { db, file, key }
 }
