@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+dev-data/
+coverage/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+*.log

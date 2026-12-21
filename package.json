@@ -1,0 +1,60 @@
+{
+  "name": "clinic-desk",
+  "productName": "Clinic Desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Front-desk software for a dermatology clinic: patients, appointments, GST billing, reports.",
+  "main": "./out/main/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed": "tsx scripts/seed.ts",
+    "dist:dir": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "postinstall": "install-electron && electron-builder install-app-deps",
+    "smoke": "electron-vite build && electron . --smoke-test=out/smoke.png"
+  },
+  "dependencies": {
+    "@electron-toolkit/preload": "3.0.2",
+    "@electron-toolkit/utils": "4.0.0",
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "electron-log": "5.4.4",
+    "electron-updater": "6.8.11",
+    "hash-wasm": "4.13.0"
+  },
+  "devDependencies": {
+    "@electron-toolkit/tsconfig": "2.0.0",
+    "@faker-js/faker": "10.6.0",
+    "@mantine/core": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@tabler/icons-react": "3.60.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "fast-check": "5.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "better-sqlite3-multiple-ciphers@13.2.0": true,
+    "electron-winstaller@5.4.0": true,
+    "esbuild@0.28.2": true
+  },
+  "author": "Clinic Desk"
+}

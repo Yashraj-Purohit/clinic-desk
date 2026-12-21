@@ -1,0 +1,48 @@
+# Windows installer for the reception PC. Built by GitHub Actions on Windows (see .github/workflows/release.yml).
+appId: in.clinicdesk.app
+productName: Clinic Desk
+copyright: Copyright © 2026
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+  # SQLite engine: keep only the ready-made binaries, not its C sources.
+  - "!**/better-sqlite3-multiple-ciphers/{deps,src,build}/**"
+  - "!**/better-sqlite3-multiple-ciphers/prebuilds/{linux,linuxmusl}-*"
+# The encrypted SQLite engine is a native module; it must live outside the app archive.
+asarUnpack:
+  - "**/*.node"
+npmRebuild: false # better-sqlite3-multiple-ciphers ships ready-made Node-API binaries
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Clinic-Desk-Setup-${version}.${ext}
+  files:
+    - "!**/better-sqlite3-multiple-ciphers/prebuilds/{darwin-*,win32-arm64.node}"
+
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Clinic Desk
+  # Never delete clinic data on uninstall.
+  deleteAppDataOnUninstall: false
+
+# Development builds on the Mac only (never shipped).
+mac:
+  target: dir
+
+# Update feed: GitHub Releases of the repository named by these environment variables.
+# The repository must be public for the app to read releases without a token (it holds
+# installers only — never patient data). Set CLINIC_UPDATES_OWNER / CLINIC_UPDATES_REPO in CI.
+publish:
+  provider: github
+  owner: ${env.CLINIC_UPDATES_OWNER}
+  repo: ${env.CLINIC_UPDATES_REPO}
+  releaseType: release

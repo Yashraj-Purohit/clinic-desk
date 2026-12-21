@@ -1,0 +1,38 @@
+name: Release
+
+# Push a tag like v0.2.0 (matching package.json "version") to build the Windows installer
+# and publish it to the update feed. The clinic PC picks it up at its next start.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Check the tag matches package.json
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Build installer and publish to the update feed
+        run: npx electron-builder --win --x64 --publish always
+        env:
+          # A fine-grained token with "Contents: write" on the updates repository only.
+          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+          CLINIC_UPDATES_OWNER: ${{ vars.CLINIC_UPDATES_OWNER }}
+          CLINIC_UPDATES_REPO: ${{ vars.CLINIC_UPDATES_REPO }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/*.exe
