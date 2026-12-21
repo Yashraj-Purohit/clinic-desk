@@ -4,7 +4,7 @@
  */
 import type { SessionUser, SetupStatus, StaffMember } from './auth'
 import type { PatientDetail, PatientInput, PatientSummary } from './patients'
-import type { DaySchedule } from './appointments'
+import type { AppointmentDetail, BookingInput, BookingOptions, DaySchedule, StatusAction, VisitLineInput } from './appointments'
 
 export interface SystemStatus {
   appVersion: string
@@ -59,7 +59,14 @@ export interface Channels {
   'patients:create': { args: [input: PatientInput, confirmedNotDuplicate: boolean]; result: PatientDetail }
   'patients:update': { args: [id: number, input: PatientInput]; result: PatientDetail }
 
+  'appointments:options': { args: []; result: BookingOptions }
   'appointments:day': { args: [date: string]; result: DaySchedule }
+  'appointments:week': { args: [firstDate: string]; result: DaySchedule[] }
+  'appointments:get': { args: [id: number]; result: AppointmentDetail }
+  'appointments:book': { args: [input: BookingInput, confirmedSameDay: boolean]; result: AppointmentDetail }
+  'appointments:status': { args: [id: number, action: StatusAction, reason?: string]; result: AppointmentDetail }
+  'appointments:reschedule': { args: [id: number, input: { date: string; time: string; durationMin: number; remarks?: string | null }]; result: AppointmentDetail }
+  'appointments:updateLines': { args: [id: number, lines: VisitLineInput[]]; result: AppointmentDetail }
 }
 
 export type Channel = keyof Channels
@@ -82,7 +89,14 @@ export const CHANNELS: readonly Channel[] = [
   'patients:get',
   'patients:create',
   'patients:update',
-  'appointments:day'
+  'appointments:options',
+  'appointments:day',
+  'appointments:week',
+  'appointments:get',
+  'appointments:book',
+  'appointments:status',
+  'appointments:reschedule',
+  'appointments:updateLines'
 ]
 
 /** What the preload script exposes as `window.clinic`. */

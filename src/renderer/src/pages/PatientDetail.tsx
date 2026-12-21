@@ -76,7 +76,7 @@ export function PatientDetail() {
             <Button variant="default" leftSection={<IconPencil size={18} />} onClick={() => setEditing(true)}>
               Edit
             </Button>
-            <Button leftSection={<IconCalendarPlus size={18} />} onClick={() => navigate('/calendar')}>
+            <Button leftSection={<IconCalendarPlus size={18} />} onClick={() => navigate(`/calendar/new?patient=${patient.id}`)}>
               Book visit
             </Button>
           </Group>
@@ -113,7 +113,7 @@ export function PatientDetail() {
             </Table.Thead>
             <Table.Tbody>
               {patient.visits.map((v) => (
-                <Table.Tr key={v.id}>
+                <Table.Tr key={v.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/appointments/${v.id}`)}>
                   <Table.Td>
                     <Text size="sm" fw={600}>
                       {formatDateTime(v.startsAt)}

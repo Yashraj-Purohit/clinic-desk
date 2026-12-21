@@ -26,6 +26,9 @@ import { ComingSoon } from './pages/ComingSoon'
 import { Patients } from './pages/Patients'
 import { PatientDetail } from './pages/PatientDetail'
 import { Staff } from './pages/Staff'
+import { Calendar } from './pages/Calendar'
+import { BookAppointment } from './pages/BookAppointment'
+import { AppointmentDetail } from './pages/AppointmentDetail'
 import { ChangePassword } from './components/ChangePassword'
 import { HeaderSearch } from './components/HeaderSearch'
 import { initials } from './components/ui'
@@ -41,7 +44,7 @@ interface Section {
 const DESK: Section[] = [
   { path: '/', label: 'Today', icon: IconSun },
   { path: '/patients', label: 'Patients', icon: IconUsers },
-  { path: '/calendar', label: 'Appointments', icon: IconCalendarEvent, description: 'Book, check in, complete, reschedule and cancel appointments on a day or week calendar.' },
+  { path: '/calendar', label: 'Appointments', icon: IconCalendarEvent },
   { path: '/billing', label: 'Billing', icon: IconReceipt, description: 'Review visit lines, apply discounts, issue GST invoices and record payments.' },
   { path: '/reports', label: 'Daily closing', icon: IconReportMoney, description: 'Visits, billing and collections for a date or range, with Excel, PDF and print.' }
 ]
@@ -91,7 +94,8 @@ export function App() {
   const { user, signOut } = useAuth()
   const [changingPassword, setChangingPassword] = useState(false)
   const [menuPosition, setMenuPosition] = useMenuPosition(user.id)
-  const isActive = (path: string) => (path === '/' ? location.pathname === '/' : location.pathname.startsWith(path))
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path) || (path === '/calendar' && location.pathname.startsWith('/appointments'))
   const isAdmin = user.role === 'admin'
   const left = menuPosition === 'left'
 
@@ -230,6 +234,9 @@ export function App() {
             <Route path="/" element={<Today />} />
             <Route path="/patients" element={<Patients />} />
             <Route path="/patients/:id" element={<PatientDetail />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/calendar/new" element={<BookAppointment key={location.search} />} />
+            <Route path="/appointments/:id" element={<AppointmentDetail />} />
             {isAdmin && <Route path="/staff" element={<Staff />} />}
             {[...DESK, ...(isAdmin ? ADMIN : [])]
               .filter((s) => s.description)

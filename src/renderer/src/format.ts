@@ -24,3 +24,19 @@ export const STATUS_LABEL: Record<string, { label: string; color: string }> = {
   cancelled: { label: 'Cancelled', color: 'gray' },
   no_show: { label: 'No show', color: 'red' }
 }
+
+/** "10:30 am" in IST. */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: IST })
+}
+
+/** "Tuesday, 22 December 2026" for an IST calendar date. */
+export function longDate(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: IST })
+}
+
+/** "10:30" (24-hour) → "10:30 am". */
+export function slotLabel(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}

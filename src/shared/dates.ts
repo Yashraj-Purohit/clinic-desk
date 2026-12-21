@@ -47,3 +47,21 @@ export function ageOn(dobIsoDate: string, onIsoDate: string): number {
   if (om < bm || (om === bm && od < bd)) age -= 1
   return age
 }
+
+/** The UTC instant of an IST wall-clock time: ("2026-12-22", "10:30") → "2026-12-22T05:00:00.000Z". */
+export function istToUtc(isoDate: string, time: string): string {
+  assertIsoDate(isoDate)
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(`Expected a time like 10:30, got "${time}"`)
+  return new Date(Date.parse(`${isoDate}T${time}:00Z`) - IST_OFFSET_MS).toISOString()
+}
+
+/** IST wall-clock time of an instant, "HH:MM". */
+export function istTime(date: Date): string {
+  return istShifted(date).toISOString().slice(11, 16)
+}
+
+/** Adds whole days to an IST calendar date. */
+export function addDays(isoDate: string, days: number): string {
+  assertIsoDate(isoDate)
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+}

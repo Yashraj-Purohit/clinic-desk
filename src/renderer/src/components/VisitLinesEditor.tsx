@@ -1,0 +1,194 @@
+import { ActionIcon, Button, Group, NumberInput, SegmentedControl, Select, Stack, Table, Text, TextInput } from '@mantine/core'
+import { IconPlus, IconTrash } from '@tabler/icons-react'
+import type { BillingRules, ServiceOption, VisitLineInput } from '@shared/appointments'
+import { computeLine } from '@shared/gst'
+import { formatRupees } from '../format'
+
+/** A line being edited: amounts as typed (rupees and percent), turned into paise on save. */
+export interface DraftLine {
+  key: number
+  serviceId: string | null
+  qty: number
+  discountMode: 'none' | 'pct' | 'flat'
+  discountValue: number
+  name: string
+  priceRupees: number
+}
+
+let nextKey = 1
+export function emptyLine(serviceId: number | null = null): DraftLine {
+  return { key: nextKey++, serviceId: serviceId ? String(serviceId) : null, qty: 1, discountMode: 'none', discountValue: 0, name: '', priceRupees: 0 }
+}
+
+export function draftFromLine(l: { serviceId: number | null; qty: number; discountType: 'pct' | 'flat' | null; discountValue: number | null; name: string; unitPricePaise: number }): DraftLine {
+  return {
+    key: nextKey++,
+    serviceId: l.serviceId ? String(l.serviceId) : null,
+    qty: l.qty,
+    discountMode: l.discountType ?? 'none',
+    discountValue: l.discountType === 'pct' ? (l.discountValue ?? 0) / 100 : (l.discountValue ?? 0) / 100,
+    name: l.name,
+    priceRupees: l.unitPricePaise / 100
+  }
+}
+
+const toPaise = (rupees: number) => Math.round((Number(rupees) || 0) * 100)
+
+export function toLineInputs(lines: DraftLine[]): VisitLineInput[] {
+  return lines
+    .filter((l) => l.serviceId)
+    .map((l) => ({
+      serviceId: Number(l.serviceId),
+      qty: l.qty,
+      discount:
+        l.discountMode === 'pct' ? { type: 'pct', bp: Math.round(l.discountValue * 100) } : l.discountMode === 'flat' ? { type: 'flat', paise: toPaise(l.discountValue) } : null,
+      name: l.name,
+      pricePaise: toPaise(l.priceRupees)
+    }))
+}
+
+/** Preview amounts for a line, or an error message. The main process recalculates on save. */
+function preview(line: DraftLine, service: ServiceOption | undefined, rules: BillingRules): { total: number; discount: number; tax: number } | string | null {
+  if (!service) return null
+  try {
+    const price = service.isOther ? toPaise(line.priceRupees) : service.pricePaise
+    const discount =
+      line.discountMode === 'pct' ? { type: 'pct' as const, bp: Math.round(line.discountValue * 100) } : line.discountMode === 'flat' ? { type: 'flat' as const, paise: toPaise(line.discountValue) } : null
+    const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.taxRateBp })
+    if (rules.maxDiscountBp !== null && a.discountPaise * 10000 > a.grossPaise * rules.maxDiscountBp) {
+      return `Reception can give up to ${rules.maxDiscountBp / 100}% off`
+    }
+    return { total: a.totalPaise, discount: a.discountPaise, tax: a.taxPaise }
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
+}
+
+export function VisitLinesEditor({
+  lines,
+  onChange,
+  services,
+  rules
+}: {
+  lines: DraftLine[]
+  onChange(lines: DraftLine[]): void
+  services: ServiceOption[]
+  rules: BillingRules
+}) {
+  const byId = new Map(services.map((s) => [String(s.id), s]))
+  const choices = (['consultation', 'procedure'] as const).map((category) => ({
+    group: category === 'consultation' ? 'Consultations' : 'Procedures',
+    items: services
+      .filter((s) => s.category === category && (rules.otherAllowed || !s.isOther))
+      .map((s) => ({ value: String(s.id), label: s.isOther ? `Other ${category}…` : `${s.name} · ${formatRupees(s.pricePaise)}` }))
+  }))
+  const set = (key: number, patch: Partial<DraftLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+
+  let grand = 0
+  const rows = lines.map((line) => {
+    const svc = line.serviceId ? byId.get(line.serviceId) : undefined
+    const p = preview(line, svc, rules)
+    if (p && typeof p !== 'string') grand += p.total
+    return (
+      <Table.Tr key={line.key} style={{ verticalAlign: 'top' }}>
+        <Table.Td>
+          <Stack gap={6}>
+            <Select
+              aria-label="Service"
+              placeholder="Choose a service"
+              data={choices}
+              value={line.serviceId}
+              onChange={(v) => set(line.key, { serviceId: v })}
+              searchable
+              nothingFoundMessage="No service by that name"
+              maxDropdownHeight={320}
+            />
+            {svc?.isOther && (
+              <Group gap="xs" grow>
+                <TextInput aria-label="Name of the service" placeholder="Name of the service" value={line.name} onChange={(e) => set(line.key, { name: e.currentTarget.value })} />
+                <NumberInput aria-label="Price" placeholder="Price" prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={line.priceRupees} onChange={(v) => set(line.key, { priceRupees: Number(v) || 0 })} />
+              </Group>
+            )}
+          </Stack>
+        </Table.Td>
+        <Table.Td w={84}>
+          <NumberInput aria-label="Quantity" min={1} max={999} allowDecimal={false} value={line.qty} onChange={(v) => set(line.key, { qty: Number(v) || 1 })} />
+        </Table.Td>
+        <Table.Td w={230}>
+          <Group gap={6} wrap="nowrap">
+            <SegmentedControl
+              size="xs"
+              aria-label="Discount type"
+              value={line.discountMode}
+              onChange={(v) => set(line.key, { discountMode: v as DraftLine['discountMode'], discountValue: 0 })}
+              data={[
+                { value: 'none', label: 'None' },
+                { value: 'pct', label: '%' },
+                { value: 'flat', label: '₹' }
+              ]}
+            />
+            {line.discountMode !== 'none' && (
+              <NumberInput
+                aria-label="Discount"
+                w={90}
+                min={0}
+                max={line.discountMode === 'pct' ? 100 : undefined}
+                decimalScale={2}
+                value={line.discountValue}
+                onChange={(v) => set(line.key, { discountValue: Number(v) || 0 })}
+              />
+            )}
+          </Group>
+        </Table.Td>
+        <Table.Td w={140} ta="right">
+          {typeof p === 'string' ? (
+            <Text size="xs" c="red">
+              {p}
+            </Text>
+          ) : p ? (
+            <>
+              <Text fw={600}>{formatRupees(p.total)}</Text>
+              {(p.discount > 0 || p.tax > 0) && (
+                <Text size="xs" c="dimmed">
+                  {p.discount > 0 && `−${formatRupees(p.discount)}`}
+                  {p.discount > 0 && p.tax > 0 && ' · '}
+                  {p.tax > 0 && `GST ${formatRupees(p.tax)}`}
+                </Text>
+              )}
+            </>
+          ) : (
+            '—'
+          )}
+        </Table.Td>
+        <Table.Td w={44}>
+          <ActionIcon variant="subtle" color="gray" aria-label="Remove service" onClick={() => onChange(lines.filter((l) => l.key !== line.key))} disabled={lines.length === 1}>
+            <IconTrash size={16} />
+          </ActionIcon>
+        </Table.Td>
+      </Table.Tr>
+    )
+  })
+
+  return (
+    <Stack gap="xs">
+      <Table verticalSpacing="xs" withRowBorders={false}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Service</Table.Th>
+            <Table.Th>Qty</Table.Th>
+            <Table.Th>Discount</Table.Th>
+            <Table.Th ta="right">Amount</Table.Th>
+            <Table.Th />
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>{rows}</Table.Tbody>
+      </Table>
+      <Group justify="space-between">
+        <Button variant="subtle" size="xs" leftSection={<IconPlus size={14} />} onClick={() => onChange([...lines, emptyLine()])}>
+          Add another service
+        </Button>
+        <Text fw={700}>Estimated total {formatRupees(grand)}</Text>
+      </Group>
+    </Stack>
+  )
+}

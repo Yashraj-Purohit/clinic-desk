@@ -9,7 +9,7 @@ import type { SessionUser } from '@shared/auth'
 import { istDate, istDayBoundsUtc } from '@shared/dates'
 import * as auth from './services/auth'
 import * as patients from './services/patients'
-import { daySchedule } from './services/appointments'
+import * as appts from './services/appointments'
 import { getSetting } from './services/audit'
 import { bool, id, obj } from './services/validate'
 
@@ -122,5 +122,14 @@ export function registerIpc({ db, session, recoveryKey, isAppUrl }: IpcDeps): vo
   handle('patients:update', 'user', ({ user }, patientId, input) => patients.updatePatient(db, user, id(patientId), input))
 
   // Appointments -------------------------------------------------------------------------------
-  handle('appointments:day', 'user', (_ctx, date) => daySchedule(db, date))
+  handle('appointments:options', 'user', ({ user }) => appts.bookingOptions(db, user))
+  handle('appointments:day', 'user', (_ctx, date) => appts.daySchedule(db, date))
+  handle('appointments:week', 'user', (_ctx, date) => appts.weekSchedule(db, date))
+  handle('appointments:get', 'user', (_ctx, apptId) => appts.getAppointment(db, id(apptId)))
+  handle('appointments:book', 'user', ({ user }, input, confirmed) =>
+    appts.bookAppointment(db, user, input, { confirmedSameDay: bool(confirmed ?? false, 'confirmation') })
+  )
+  handle('appointments:status', 'user', ({ user }, apptId, action, reason) => appts.changeStatus(db, user, id(apptId), action, reason))
+  handle('appointments:reschedule', 'user', ({ user }, apptId, input) => appts.rescheduleAppointment(db, user, id(apptId), input))
+  handle('appointments:updateLines', 'user', ({ user }, apptId, lines) => appts.updateVisitLines(db, user, id(apptId), lines))
 }

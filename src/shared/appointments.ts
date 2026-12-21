@@ -27,3 +27,103 @@ export interface DaySchedule {
   appointments: DayAppointment[]
   counts: Record<AppointmentStatus, number>
 }
+
+export interface ServiceOption {
+  id: number
+  category: 'consultation' | 'procedure'
+  name: string
+  pricePaise: number
+  taxRateBp: number
+  isOther: boolean
+}
+
+export interface DoctorOption {
+  id: number
+  fullName: string
+}
+
+export interface ClinicHours {
+  /** "10:00" */
+  start: string
+  /** "20:00" */
+  end: string
+  slotMin: number
+}
+
+/** What the desk is allowed to do with prices: set by the administrator. */
+export interface BillingRules {
+  /** Basis points: 1000 = 10%. Null = no limit (administrators). */
+  maxDiscountBp: number | null
+  otherAllowed: boolean
+}
+
+export interface BookingOptions {
+  services: ServiceOption[]
+  doctors: DoctorOption[]
+  hours: ClinicHours
+  rules: BillingRules
+}
+
+/** One service on a visit, as the form sends it. */
+export interface VisitLineInput {
+  serviceId: number
+  qty: number
+  discount: { type: 'pct'; bp: number } | { type: 'flat'; paise: number } | null
+  /** Only for "Other": typed name and price. */
+  name?: string
+  pricePaise?: number
+}
+
+export interface BookingInput {
+  patientId: number
+  doctorId: number
+  /** IST date "2026-12-22" and time "10:30". */
+  date: string
+  time: string
+  durationMin: number
+  remarks: string | null
+  lines: VisitLineInput[]
+}
+
+export interface VisitLine {
+  id: number
+  serviceId: number | null
+  name: string
+  category: 'consultation' | 'procedure'
+  qty: number
+  unitPricePaise: number
+  discountType: 'pct' | 'flat' | null
+  discountValue: number | null
+  discountPaise: number
+  taxablePaise: number
+  taxRateBp: number
+  taxPaise: number
+  totalPaise: number
+  billed: boolean
+}
+
+export interface AppointmentDetail extends DayAppointment {
+  doctor: DoctorOption
+  checkedInAt: string | null
+  completedAt: string | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  lines: VisitLine[]
+}
+
+export type StatusAction = 'check_in' | 'complete' | 'no_show' | 'cancel' | 'undo'
+
+/** Which buttons make sense for an appointment in this state. */
+export function allowedActions(status: AppointmentStatus): StatusAction[] {
+  switch (status) {
+    case 'booked':
+      return ['check_in', 'complete', 'no_show', 'cancel']
+    case 'checked_in':
+      return ['complete', 'cancel', 'undo']
+    case 'completed':
+    case 'no_show':
+      return ['undo']
+    case 'cancelled':
+      return []
+  }
+}

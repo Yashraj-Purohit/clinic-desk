@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Box, Button, Card, Group, Loader, SimpleGrid, Table, Tabs, Text } from '@mantine/core'
 import { useInterval } from '@mantine/hooks'
-import { IconAlertTriangle, IconRefresh, IconShieldLock, IconUserPlus } from '@tabler/icons-react'
+import { IconAlertTriangle, IconCalendarPlus, IconCircleCheck, IconDoorEnter, IconRefresh, IconShieldLock, IconUserPlus } from '@tabler/icons-react'
 import { useNavigate } from 'react-router-dom'
 import type { AppointmentStatus, DayAppointment, DaySchedule } from '@shared/appointments'
 import type { SystemStatus } from '@shared/ipc'
@@ -42,6 +42,7 @@ export function Today() {
   const [day, setDay] = useState<DaySchedule | null>(null)
   const [status, setStatus] = useState<SystemStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [now, setNow] = useState(() => new Date())
 
@@ -62,6 +63,16 @@ export function Today() {
     interval.start()
     return interval.stop
   }, [interval])
+
+  async function quick(id: number, action: 'check_in' | 'complete') {
+    try {
+      setActionError(null)
+      await call('appointments:status', id, action)
+      load()
+    } catch (e) {
+      setActionError(errorMessage(e))
+    }
+  }
 
   const rows = useMemo(() => {
     const statuses = FILTERS.find((f) => f.value === filter)!.statuses
@@ -105,8 +116,11 @@ export function Today() {
             <Button variant="default" leftSection={<IconRefresh size={18} />} onClick={load}>
               Refresh
             </Button>
-            <Button leftSection={<IconUserPlus size={18} />} onClick={() => navigate('/patients?new=1')}>
+            <Button variant="default" leftSection={<IconUserPlus size={18} />} onClick={() => navigate('/patients?new=1')}>
               New patient
+            </Button>
+            <Button leftSection={<IconCalendarPlus size={18} />} onClick={() => navigate('/calendar/new')}>
+              Book appointment
             </Button>
           </>
         }
@@ -119,6 +133,11 @@ export function Today() {
         <StatCard label="Completed" value={c.completed} color="emerald.8" />
       </SimpleGrid>
 
+      {actionError && (
+        <Alert color="red" icon={<IconAlertTriangle size={18} />} withCloseButton onClose={() => setActionError(null)}>
+          {actionError}
+        </Alert>
+      )}
       <Card padding={0}>
         <Tabs value={filter} onChange={(v) => setFilter((v as Filter) ?? 'all')} px="md" pt="xs">
           <Tabs.List>
@@ -144,11 +163,12 @@ export function Today() {
                 <Table.Th w={120} ta="right">
                   Amount
                 </Table.Th>
+                <Table.Th w={150} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {rows.map((a) => (
-                <Row key={a.id} a={a} next={a.id === nextId} onOpen={() => navigate(`/patients/${a.patient.id}`)} />
+                <Row key={a.id} a={a} next={a.id === nextId} onOpen={() => navigate(`/appointments/${a.id}`)} onAction={(action) => quick(a.id, action)} />
               ))}
             </Table.Tbody>
           </Table>
@@ -165,7 +185,7 @@ export function Today() {
   )
 }
 
-function Row({ a, next, onOpen }: { a: DayAppointment; next: boolean; onOpen(): void }) {
+function Row({ a, next, onOpen, onAction }: { a: DayAppointment; next: boolean; onOpen(): void; onAction(action: 'check_in' | 'complete'): void }) {
   const muted = a.status === 'cancelled' || a.status === 'no_show'
   return (
     <Table.Tr
@@ -203,6 +223,18 @@ function Row({ a, next, onOpen }: { a: DayAppointment; next: boolean; onOpen(): 
         <StatusBadge status={a.status} />
       </Table.Td>
       <Table.Td ta="right">{formatRupees(a.totalPaise)}</Table.Td>
+      <Table.Td ta="right" onClick={(e) => e.stopPropagation()}>
+        {a.status === 'booked' && (
+          <Button size="xs" variant="light" leftSection={<IconDoorEnter size={14} />} onClick={() => onAction('check_in')}>
+            Check in
+          </Button>
+        )}
+        {a.status === 'checked_in' && (
+          <Button size="xs" leftSection={<IconCircleCheck size={14} />} onClick={() => onAction('complete')}>
+            Completed
+          </Button>
+        )}
+      </Table.Td>
     </Table.Tr>
   )
 }

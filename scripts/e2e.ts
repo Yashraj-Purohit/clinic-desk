@@ -5,9 +5,10 @@
  *   npm run e2e        # builds first
  */
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DEV_DB_KEY } from '../src/main/dev'
+import { addDays, istDate } from '../src/shared/dates'
 
 const OUT = resolve('out/e2e')
 mkdirSync(OUT, { recursive: true })
@@ -139,7 +140,10 @@ console.log('First-run setup')
 // 2. The seeded synthetic database --------------------------------------------------------------
 console.log('Seeded data')
 {
-  const { app, page } = await launch('dev-data/clinic-dev.db')
+  // Work on a copy so the bookings made here don't end up in the everyday dev database.
+  const copy = freshDb('e2e-seeded.db')
+  for (const suffix of ['', '-wal', '-shm']) if (existsSync(`dev-data/clinic-dev.db${suffix}`)) copyFileSync(`dev-data/clinic-dev.db${suffix}`, copy + suffix)
+  const { app, page } = await launch(copy)
   await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 20000 })
   await page.getByLabel('User name').fill('manager')
   await page.getByLabel(/^Password/).fill('manager-dev-1')
@@ -167,6 +171,72 @@ console.log('Seeded data')
   await page.keyboard.press('Enter')
   await check('patient detail shows visits', () => page.getByRole('heading', { name: 'Visits' }).waitFor())
   await shot(page, 'patient-detail-seeded')
+
+  // Appointments: book from the patient page, reschedule, change services, cancel
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await check('booking opens with the patient filled in', () => page.getByText(/DC-000003 ·/).waitFor())
+  const tomorrow = addDays(istDate(new Date()), 1)
+  await page.evaluate((d) => (location.hash = `#/calendar/new?patient=3&date=${d}`), tomorrow)
+  await page.getByRole('option', { name: /11:00 am/ }).click()
+  await page.getByRole('button', { name: 'Add another service' }).click()
+  await page.getByLabel('Service', { exact: true }).nth(1).click()
+  await page.getByRole('option', { name: /Chemical peel/ }).first().click()
+  await page.getByLabel('Discount type').nth(1).getByText('%').click()
+  await page.getByLabel('Discount', { exact: true }).fill('25')
+  await check('reception discount over 10% is flagged', () => page.getByText('Reception can give up to 10% off').waitFor())
+  await page.getByLabel('Discount', { exact: true }).fill('10')
+  await page.getByLabel('Remarks').fill('Synthetic test booking')
+  await shot(page, 'book-appointment')
+  await page.getByRole('button', { name: 'Book appointment' }).click()
+  const outcome = await Promise.race([
+    page.getByText('Already booked that day').waitFor().then(() => 'same-day'),
+    page.getByText('Appointment booked.').waitFor().then(() => 'booked')
+  ])
+  if (outcome === 'same-day') {
+    await page.getByRole('button', { name: 'Book a second visit' }).click()
+  }
+  await check('appointment booked', () => page.getByText('Appointment booked.').waitFor())
+  await shot(page, 'appointment-detail')
+  await page.getByRole('button', { name: 'Check in' }).click()
+  await check('can’t check in a visit on a later day', () => page.getByText(/later day/).waitFor())
+
+  await page.getByRole('button', { name: 'Reschedule' }).click()
+  await page.getByRole('dialog').getByRole('option', { name: /12:30 pm/ }).click()
+  await page.getByRole('button', { name: 'Move appointment' }).click()
+  await check('rescheduled', () => page.getByText(/Moved to .*12:30 pm/).waitFor())
+
+  await page.getByRole('button', { name: 'Change services' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove service' }).nth(1).click()
+  await page.getByRole('button', { name: 'Save services' }).click()
+  await check('services changed', () => page.getByText('Services updated.').waitFor())
+
+  await page.getByRole('button', { name: 'Cancel appointment' }).click()
+  await page.getByRole('dialog').getByLabel(/Reason/).click()
+  await page.getByRole('option', { name: 'Patient asked to cancel' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel appointment' }).click()
+  await check('cancelled with a reason', () => page.getByText(/Cancelled .*Patient asked to cancel/).waitFor())
+  await shot(page, 'appointment-cancelled')
+
+  // Calendar views
+  await page.getByRole('navigation').getByText('Appointments', { exact: true }).click()
+  await check('calendar day view lists appointments', () => page.getByRole('row').nth(3).waitFor())
+  await shot(page, 'calendar-day')
+  await page.getByLabel('View').getByText('Week').click()
+  await check('week view shows seven days', () => page.getByRole('button', { name: /^Open .* 2026|^Open .* 2027/ }).nth(6).waitFor())
+  await shot(page, 'calendar-week')
+
+  // Today board quick actions
+  await page.getByRole('navigation').getByText('Today', { exact: true }).click()
+  const firstCheckIn = page.getByRole('button', { name: 'Check in' }).first()
+  if (await firstCheckIn.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
+    await firstCheckIn.click()
+    await page.getByRole('tab', { name: /In clinic/ }).click()
+    await check('quick check-in from Today', () => page.getByRole('button', { name: 'Completed' }).first().waitFor())
+    await page.getByRole('button', { name: 'Completed' }).first().click()
+    await page.getByRole('tab', { name: /^Completed/ }).click()
+    await check('quick complete from Today', () => page.getByRole('row').nth(1).getByText('Completed').waitFor())
+    await shot(page, 'today-after-quick-actions')
+  }
   await app.close()
 }
 
