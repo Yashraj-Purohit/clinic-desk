@@ -10,6 +10,8 @@ import { istDate, istDayBoundsUtc } from '@shared/dates'
 import * as auth from './services/auth'
 import * as patients from './services/patients'
 import * as appts from './services/appointments'
+import * as billing from './services/billing'
+import { getClinicSettings, saveClinicSettings } from './services/clinic'
 import { getSetting } from './services/audit'
 import { bool, id, obj } from './services/validate'
 
@@ -132,4 +134,17 @@ export function registerIpc({ db, session, recoveryKey, isAppUrl }: IpcDeps): vo
   handle('appointments:status', 'user', ({ user }, apptId, action, reason) => appts.changeStatus(db, user, id(apptId), action, reason))
   handle('appointments:reschedule', 'user', ({ user }, apptId, input) => appts.rescheduleAppointment(db, user, id(apptId), input))
   handle('appointments:updateLines', 'user', ({ user }, apptId, lines) => appts.updateVisitLines(db, user, id(apptId), lines))
+
+  // Billing ------------------------------------------------------------------------------------
+  handle('billing:unbilled', 'user', () => appts.unbilledVisits(db))
+  handle('billing:list', 'user', (_ctx, date, query) => billing.listInvoices(db, date, query))
+  handle('billing:get', 'user', (_ctx, invoiceId) => billing.getInvoice(db, id(invoiceId)))
+  handle('billing:issue', 'user', ({ user }, apptId, payment) => billing.issueInvoice(db, user, id(apptId), payment))
+  handle('billing:pay', 'user', ({ user }, invoiceId, payment) => billing.addPayment(db, user, id(invoiceId), payment))
+  handle('billing:refund', 'admin', ({ user }, invoiceId, refund) => billing.refundPayment(db, user, id(invoiceId), refund))
+  handle('billing:cancel', 'admin', ({ user }, invoiceId, reason) => billing.cancelInvoice(db, user, id(invoiceId), reason))
+
+  // Settings (administrator) -------------------------------------------------------------------
+  handle('settings:clinic', 'admin', () => getClinicSettings(db))
+  handle('settings:saveClinic', 'admin', ({ user }, input) => saveClinicSettings(db, user, input))
 }

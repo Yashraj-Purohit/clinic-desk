@@ -11,6 +11,8 @@ import { Faker, en_IN, en } from '@faker-js/faker'
 import { openDatabase } from '../src/main/db/open'
 import { migrate } from '../src/main/db/migrate'
 import { DEV_DB_KEY, DEV_DB_RELATIVE_PATH } from '../src/main/dev'
+import { issueInvoice } from '../src/main/services/billing'
+import type { SessionUser } from '../src/shared/auth'
 import { hashSecret } from '../src/main/auth/password'
 import { computeLine } from '../src/shared/gst'
 import { istDate } from '../src/shared/dates'
@@ -50,11 +52,10 @@ const insert = db.transaction(() => {
   const setting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
   for (const [k, v] of Object.entries({
     clinic_name: 'Sample Skin Clinic',
-    clinic_address: '1-2-3 Sample Road, Hyderabad 500000',
+    clinic_address: '1-2-3 Sample Complex\nSample Road\nHyderabad, 500 000',
     clinic_phone: '5550001234',
     gstin: '36AAAAA0000A1Z5',
     patient_prefix: 'DC',
-    invoice_prefix: 'DC',
     synthetic_data: 'true',
     recovery_key_confirmed: 'true'
   })) setting.run(k, v)
@@ -62,7 +63,7 @@ const insert = db.transaction(() => {
   db.prepare("INSERT INTO users (username, full_name, password_hash, role) VALUES ('admin', 'Sample Admin', ?, 'admin')").run(adminHash)
   db.prepare("INSERT INTO users (username, full_name, password_hash, role) VALUES ('manager', 'Sample Manager', ?, 'reception')").run(managerHash)
   const managerId = 2
-  db.prepare("INSERT INTO doctors (full_name, registration_no) VALUES ('Dr. Sample Rao', 'TSMC/00000')").run()
+  db.prepare("INSERT INTO doctors (full_name, registration_no, qualifications, phone) VALUES ('Dr. Sample Rao', '00000', 'MBBS MD', '5550001234')").run()
   const doctorId = 1
 
   const rate = db.prepare('INSERT INTO tax_rates (label, rate_bp, effective_from, active) VALUES (?, ?, ?, ?)')
@@ -223,6 +224,20 @@ const insert = db.transaction(() => {
       }
     }
   }
+  // Invoices for past days, in visit order; today's completed visits are left to bill.
+  const manager: SessionUser = { id: managerId, username: 'manager', fullName: 'Sample Manager', role: 'reception' }
+  const done = db
+    .prepare(
+      `SELECT a.id, a.completed_at, (SELECT sum(total_paise) FROM appointment_items WHERE appointment_id = a.id) AS total
+         FROM appointments a WHERE a.status = 'completed' AND a.starts_at < ? ORDER BY a.completed_at, a.id`
+    )
+    .all(istInstant(0, 0, 0).toISOString()) as Array<{ id: number; completed_at: string; total: number }>
+  for (const v of done) {
+    const method = faker.helpers.arrayElement(['cash', 'upi', 'upi', 'card'] as const)
+    const payment = faker.number.int(99) < 96 ? { amountPaise: Math.round(v.total / 100) * 100, method } : null
+    issueInvoice(db, manager, v.id, payment, new Date(v.completed_at))
+  }
+
   db.prepare("INSERT INTO audit_logs (user_id, action, entity, reason) VALUES (NULL, 'dev.seed', 'database', ?)").run(
     `Synthetic data generated at ${nowIso}`
   )

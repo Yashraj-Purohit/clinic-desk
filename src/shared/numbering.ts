@@ -1,20 +1,15 @@
 /**
- * Document numbers. The invoice format is provisional until the clinic confirms it.
- * GST invoices need a unique, consecutive serial for each financial year, at most
- * 16 characters, using letters, digits, "-" and "/" (Rule 46, CGST Rules — to be confirmed by the CA).
+ * Invoice numbers as on the clinic's current invoices: "INV12". One series that never restarts,
+ * so a number stays unique in every financial year. At most 16 characters (Rule 46, CGST Rules).
  */
-export const MAX_INVOICE_NO_LENGTH = 16
+export function formatInvoiceNo(seq: number): string {
+  if (!Number.isInteger(seq) || seq < 1 || seq > 999_999_999) throw new Error('Invoice sequence must start at 1')
+  return `INV${seq}`
+}
 
-export function formatInvoiceNo(prefix: string, fy: string, seq: number): string {
-  if (!Number.isInteger(seq) || seq < 1) throw new Error('Invoice sequence must start at 1')
-  const invoiceNo = `${prefix}/${fy}/${String(seq).padStart(5, '0')}`
-  if (invoiceNo.length > MAX_INVOICE_NO_LENGTH) {
-    throw new Error(`Invoice number ${invoiceNo} is longer than ${MAX_INVOICE_NO_LENGTH} characters`)
-  }
-  if (!/^[A-Za-z0-9/-]+$/.test(invoiceNo)) {
-    throw new Error(`Invoice number ${invoiceNo} may only use letters, digits, "-" and "/"`)
-  }
-  return invoiceNo
+/** Receipt numbers: one per payment or refund. Payments are never deleted, so ids run in sequence. */
+export function formatReceiptNo(paymentId: number): string {
+  return `RCPT${paymentId}`
 }
 
 /** Patient IDs: "DC-000123". */

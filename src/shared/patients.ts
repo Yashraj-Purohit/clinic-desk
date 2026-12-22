@@ -47,6 +47,8 @@ export interface PatientInput {
   dob: string | null
   age: number | null
   mobile: string
+  /** Optional; printed on invoices. */
+  email?: string | null
   whatsappConsent: boolean
 }
 
@@ -82,6 +84,7 @@ export interface PatientDetail extends PatientSummary {
   dob: string | null
   ageAtRegistration: number | null
   registeredAt: string
+  email: string | null
   whatsappConsent: boolean
   visits: PatientVisit[]
 }

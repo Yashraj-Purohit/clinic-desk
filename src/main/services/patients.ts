@@ -16,7 +16,7 @@ import {
   type PatientVisit
 } from '@shared/patients'
 import { audit, getSetting } from './audit'
-import { bool, int, obj, oneOf, text } from './validate'
+import { bool, int, obj, oneOf, optionalText, text } from './validate'
 
 const GENDERS = ['female', 'male', 'other'] as const
 
@@ -29,6 +29,7 @@ interface PatientRow {
   age_at_registration: number | null
   mobile: string
   mobile_norm: string
+  email: string | null
   registered_at: string
 }
 
@@ -40,6 +41,7 @@ interface CleanPatient {
   age: number | null
   mobile: string
   mobileNorm: string
+  email: string | null
   whatsappConsent: boolean
 }
 
@@ -81,6 +83,9 @@ function cleanInput(db: Database, input: unknown, today: string): CleanPatient {
     throw new AppError('INVALID', 'Mobile number should start with 6, 7, 8 or 9')
   }
 
+  const email = optionalText(i.email, 'Email', 120)
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('INVALID', 'Check the email address')
+
   return {
     fullName,
     nameNorm,
@@ -89,6 +94,7 @@ function cleanInput(db: Database, input: unknown, today: string): CleanPatient {
     age,
     mobile: `${mobileNorm.slice(0, 5)} ${mobileNorm.slice(5)}`,
     mobileNorm,
+    email,
     whatsappConsent: bool(i.whatsappConsent ?? false, 'WhatsApp consent')
   }
 }
@@ -161,9 +167,9 @@ export function createPatient(db: Database, user: SessionUser, input: unknown, o
     const nextId = (db.prepare('SELECT coalesce(max(id), 0) + 1 AS n FROM patients').get() as { n: number }).n
     const code = formatPatientCode(prefix, nextId)
     db.prepare(
-      `INSERT INTO patients (id, patient_code, full_name, name_norm, dob, age_at_registration, gender, mobile, mobile_norm, registered_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(nextId, code, p.fullName, p.nameNorm, p.dob, p.age, p.gender, p.mobile, p.mobileNorm, now.toISOString(), user.id)
+      `INSERT INTO patients (id, patient_code, full_name, name_norm, dob, age_at_registration, gender, mobile, mobile_norm, email, registered_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(nextId, code, p.fullName, p.nameNorm, p.dob, p.age, p.gender, p.mobile, p.mobileNorm, p.email, now.toISOString(), user.id)
     if (p.whatsappConsent) setWhatsappConsent(db, nextId, true, user.id, now.toISOString())
     audit(db, {
       userId: user.id,
@@ -188,9 +194,9 @@ export function updatePatient(db: Database, user: SessionUser, id: number, input
     const yearsSinceRegistration = Math.max(0, ageOn(istDate(new Date(before.registered_at)), today))
     const ageAtRegistration = p.dob ? null : Math.max(0, (p.age as number) - yearsSinceRegistration)
     db.prepare(
-      `UPDATE patients SET full_name = ?, name_norm = ?, dob = ?, age_at_registration = ?, gender = ?, mobile = ?, mobile_norm = ?
+      `UPDATE patients SET full_name = ?, name_norm = ?, dob = ?, age_at_registration = ?, gender = ?, mobile = ?, mobile_norm = ?, email = ?
        WHERE id = ?`
-    ).run(p.fullName, p.nameNorm, p.dob, ageAtRegistration, p.gender, p.mobile, p.mobileNorm, id)
+    ).run(p.fullName, p.nameNorm, p.dob, ageAtRegistration, p.gender, p.mobile, p.mobileNorm, p.email, id)
     const consentChanged = setWhatsappConsent(db, id, p.whatsappConsent, user.id, now.toISOString())
     const after = db.prepare('SELECT * FROM patients WHERE id = ?').get(id) as PatientRow
     const changed = (Object.keys(after) as Array<keyof PatientRow>).filter((k) => after[k] !== before[k])
@@ -297,6 +303,7 @@ export function getPatient(db: Database, id: number, now = new Date()): PatientD
     dob: r.dob,
     ageAtRegistration: r.age_at_registration,
     registeredAt: r.registered_at,
+    email: r.email,
     whatsappConsent: Boolean(consent),
     visits: visitList
   }

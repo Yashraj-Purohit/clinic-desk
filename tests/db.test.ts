@@ -56,16 +56,16 @@ function issueInvoice(itemId: number): number {
     .prepare(
       `INSERT INTO invoices (invoice_no, fy, seq, appointment_id, patient_id, doc_type, patient_snapshot, clinic_snapshot,
          gross_paise, discount_paise, taxable_paise, cgst_paise, sgst_paise, round_off_paise, total_paise, issued_at, issued_by)
-       VALUES ('DC/2026-27/00001', '2026-27', 1, 1, 1, 'tax_invoice', '{}', '{}', 200000, 20000, 180000, 4500, 4500, 0, 189000,
+       VALUES ('INV1', '2026-27', 1, 1, 1, 'tax_invoice', '{}', '{}', 200000, 20000, 171428, 4286, 4286, 0, 180000,
          '2026-12-21T05:30:00Z', 1)`
     )
     .run().lastInsertRowid as number
   db.prepare('UPDATE appointment_items SET invoice_id = ? WHERE id = ?').run(id, itemId)
   db.prepare(
-    `INSERT INTO invoice_lines (invoice_id, appointment_item_id, line_no, name, category, purpose, qty, unit_price_paise,
+    `INSERT INTO invoice_lines (invoice_id, line_no, name, category, purpose, qty, unit_price_paise,
        gross_paise, discount_paise, taxable_paise, tax_rate_bp, cgst_paise, sgst_paise, total_paise)
-     VALUES (?, ?, 1, 'Chemical peeling', 'procedure', 'cosmetic', 1, 200000, 200000, 20000, 180000, 500, 4500, 4500, 189000)`
-  ).run(id, itemId)
+     VALUES (?, 1, 'Chemical peeling', 'procedure', 'cosmetic', 1, 200000, 200000, 20000, 171428, 500, 4286, 4286, 180000)`
+  ).run(id)
   return id
 }
 
@@ -120,7 +120,7 @@ describe('rules the database enforces', () => {
     expect(() =>
       db.exec(`INSERT INTO appointment_items (appointment_id, name_snapshot, category, purpose, unit_price_paise, gross_paise,
           discount_paise, taxable_paise, tax_rate_bp, cgst_paise, sgst_paise, total_paise)
-        VALUES (1, 'X', 'procedure', 'cosmetic', 1000, 1000, 0, 1000, 500, 25, 25, 1049)`)
+        VALUES (1, 'X', 'procedure', 'cosmetic', 1000, 1000, 0, 952, 500, 24, 24, 999)`)
     ).toThrow(/CHECK constraint failed/)
   })
 
@@ -163,7 +163,7 @@ describe('rules the database enforces', () => {
 
   it('takes payments only on issued invoices, and never edits them', () => {
     const invoiceId = issueInvoice(insertItem())
-    db.prepare("INSERT INTO payments (invoice_id, amount_paise, method, received_at) VALUES (?, 189000, 'upi', '2026-12-21T05:31:00Z')").run(invoiceId)
+    db.prepare("INSERT INTO payments (invoice_id, amount_paise, method, received_at) VALUES (?, 180000, 'upi', '2026-12-21T05:31:00Z')").run(invoiceId)
     expect(() => db.prepare('UPDATE payments SET amount_paise = 1').run()).toThrow(/refund/)
     expect(() => db.prepare('DELETE FROM payments').run()).toThrow(/refund/)
     expect(() => db.prepare("INSERT INTO payments (invoice_id, amount_paise, method, received_at) VALUES (?, 0, 'cash', 'x')").run(invoiceId)).toThrow(
@@ -175,12 +175,12 @@ describe('rules the database enforces', () => {
     ).toThrow(/issued invoice/)
   })
 
-  it('keeps invoice numbers unique within a financial year', () => {
+  it('never uses an invoice number twice', () => {
     issueInvoice(insertItem())
     expect(() =>
       db.exec(`INSERT INTO invoices (invoice_no, fy, seq, appointment_id, patient_id, doc_type, patient_snapshot, clinic_snapshot,
           gross_paise, discount_paise, taxable_paise, cgst_paise, sgst_paise, round_off_paise, total_paise, issued_at)
-        VALUES ('DC/2026-27/X', '2026-27', 1, 1, 1, 'bill_of_supply', '{}', '{}', 0, 0, 0, 0, 0, 0, 0, 'x')`)
+        VALUES ('INV1-X', '2026-27', 1, 1, 1, 'bill_of_supply', '{}', '{}', 0, 0, 0, 0, 0, 0, 0, 'x')`)
     ).toThrow(/UNIQUE constraint failed/)
   })
 

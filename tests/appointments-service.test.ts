@@ -59,10 +59,10 @@ afterEach(() => t.close())
 describe('booking', () => {
   it('books a visit with a per-day reference, IST time and priced lines', () => {
     const a = bookAppointment(t.db, desk, booking({ lines: [{ serviceId: CONSULT, qty: 1, discount: null }, { serviceId: PEEL, qty: 1, discount: { type: 'pct', bp: 1000 } }] }), { now: NOW })
-    expect(a).toMatchObject({ refNo: 'A-261221-001', startsAt: '2026-12-21T05:30:00.000Z', status: 'booked', totalPaise: 80000 + 189000 })
+    expect(a).toMatchObject({ refNo: 'A-261221-001', startsAt: '2026-12-21T05:30:00.000Z', status: 'booked', totalPaise: 80000 + 180000 })
     expect(a.lines.map((l) => [l.name, l.discountPaise, l.taxPaise, l.totalPaise])).toEqual([
       ['New consultation', 0, 0, 80000],
-      ['Chemical peeling', 20000, 9000, 189000]
+      ['Chemical peeling', 20000, 8572, 180000]
     ])
     const b = bookAppointment(t.db, desk, booking({ patientId: 2, time: '11:00' }), { now: NOW })
     expect(b.refNo).toBe('A-261221-002')
@@ -190,10 +190,10 @@ describe('rescheduling and changing services', () => {
     const a = bookAppointment(t.db, desk, booking(), { now: NOW })
     const changed = updateVisitLines(t.db, desk, a.id, [{ serviceId: CONSULT, qty: 1, discount: null }, { serviceId: PEEL, qty: 1, discount: null }], NOW)
     expect(changed.lines.map((l) => l.name)).toEqual(['New consultation', 'Chemical peeling'])
-    expect(changed.totalPaise).toBe(80000 + 210000)
+    expect(changed.totalPaise).toBe(80000 + 200000)
     // Bill it (directly, until the billing module exists) and try again.
     t.db.exec(`INSERT INTO invoices (id, invoice_no, fy, seq, appointment_id, patient_id, doc_type, patient_snapshot, clinic_snapshot, gross_paise, discount_paise,
-      taxable_paise, cgst_paise, sgst_paise, round_off_paise, total_paise, issued_at) VALUES (1, 'DC/2026-27/00001', '2026-27', 1, ${a.id}, 1, 'tax_invoice', '{}', '{}',
+      taxable_paise, cgst_paise, sgst_paise, round_off_paise, total_paise, issued_at) VALUES (1, 'INV1', '2026-27', 1, ${a.id}, 1, 'tax_invoice', '{}', '{}',
       0, 0, 0, 0, 0, 0, 0, '2026-12-21T06:00:00Z')`)
     t.db.prepare('UPDATE appointment_items SET invoice_id = 1 WHERE appointment_id = ?').run(a.id)
     expect(() => updateVisitLines(t.db, desk, a.id, [{ serviceId: CONSULT, qty: 1, discount: null }], NOW)).toThrow(/billed/)

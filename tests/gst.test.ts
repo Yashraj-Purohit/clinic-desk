@@ -7,20 +7,22 @@ import {
   paymentStatus,
   summarizeBill,
   taxSummaryByRate,
+  withoutTax,
   type Discount
 } from '@shared/gst'
 
 describe('computeLine', () => {
-  it('matches the worked example in the plan (chemical peel, 10% off, 5% GST)', () => {
-    expect(computeLine({ unitPricePaise: 200000, qty: 1, discount: { type: 'pct', bp: 1000 }, taxRateBp: 500 })).toEqual({
-      grossPaise: 200000,
-      discountPaise: 20000,
-      taxablePaise: 180000,
-      cgstPaise: 4500,
-      sgstPaise: 4500,
-      taxPaise: 9000,
-      totalPaise: 189000
+  it('takes GST out of the price, as on the clinic’s invoice (₹1,500 peel, 5%)', () => {
+    expect(computeLine({ unitPricePaise: 150000, qty: 1, taxRateBp: 500 })).toEqual({
+      grossPaise: 150000,
+      discountPaise: 0,
+      taxablePaise: 142858,
+      cgstPaise: 3571,
+      sgstPaise: 3571,
+      taxPaise: 7142,
+      totalPaise: 150000
     })
+    expect(withoutTax(150000, 500)).toBe(142857)
   })
 
   it('charges no tax on an exempt consultation', () => {
@@ -31,13 +33,13 @@ describe('computeLine', () => {
 
   it('applies a flat discount and 18% GST', () => {
     const line = computeLine({ unitPricePaise: 333333, qty: 1, discount: { type: 'flat', paise: 33333 }, taxRateBp: 1800 })
-    expect(line.taxablePaise).toBe(300000)
-    expect(line.cgstPaise).toBe(27000)
-    expect(line.totalPaise).toBe(354000)
+    expect(line.totalPaise).toBe(300000)
+    expect(line.cgstPaise).toBe(22881)
+    expect(line.taxablePaise).toBe(254238)
   })
 
   it('rounds each half of the tax to the paisa, half up', () => {
-    // 5% of ₹0.30 = 1.5 paise → CGST 2.5% = 0.75 → 1 paisa each half
+    // GST inside ₹0.30 at 5% = 1.43 paise → 0.71 per half → 1 paisa each
     const line = computeLine({ unitPricePaise: 30, qty: 1, taxRateBp: 500 })
     expect(line.cgstPaise).toBe(1)
     expect(line.sgstPaise).toBe(1)
@@ -83,7 +85,7 @@ const rateArb = fc.constantFrom(0, 500, 1200, 1800, 2800, 4000)
 
 describe('computeLine invariants (random inputs)', () => {
   it('always adds up, and never lets the discount exceed the price', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(fc.integer({ min: 0, max: 5_000_000 }), fc.integer({ min: 1, max: 20 }), discountArb, rateArb, (price, qty, discount, rate) => {
         let line
         try {
@@ -96,12 +98,12 @@ describe('computeLine invariants (random inputs)', () => {
         }
         expect(line.discountPaise).toBeGreaterThanOrEqual(0)
         expect(line.discountPaise).toBeLessThanOrEqual(line.grossPaise)
-        expect(line.taxablePaise).toBe(line.grossPaise - line.discountPaise)
+        expect(line.totalPaise).toBe(line.grossPaise - line.discountPaise)
         expect(line.cgstPaise).toBe(line.sgstPaise)
         expect(line.taxPaise).toBe(line.cgstPaise + line.sgstPaise)
         expect(line.totalPaise).toBe(line.taxablePaise + line.taxPaise)
-        // Tax is within one paisa per half of the exact amount.
-        expect(Math.abs(line.taxPaise * 10000 - line.taxablePaise * rate)).toBeLessThanOrEqual(10000)
+        // Tax is within half a paisa per half of the exact GST contained in the total.
+        expect(Math.abs(line.taxPaise * (10000 + rate) - line.totalPaise * rate)).toBeLessThanOrEqual(10000 + rate)
         for (const value of Object.values(line)) expect(Number.isSafeInteger(value)).toBe(true)
       })
     )
@@ -112,15 +114,15 @@ describe('summarizeBill', () => {
   const consult = computeLine({ unitPricePaise: 50000, qty: 1, taxRateBp: 0 })
   const peel = computeLine({ unitPricePaise: 200000, qty: 1, discount: { type: 'pct', bp: 1000 }, taxRateBp: 500 })
 
-  it('matches the plan example: ₹2,390 payable', () => {
+  it('adds up a mixed bill', () => {
     expect(summarizeBill([consult, peel])).toMatchObject({
       grossPaise: 250000,
       discountPaise: 20000,
-      taxablePaise: 230000,
-      cgstPaise: 4500,
-      sgstPaise: 4500,
+      taxablePaise: 221428,
+      cgstPaise: 4286,
+      sgstPaise: 4286,
       roundOffPaise: 0,
-      totalPaise: 239000
+      totalPaise: 230000
     })
   })
 
@@ -131,7 +133,7 @@ describe('summarizeBill', () => {
   })
 
   it('keeps totals consistent for any set of lines', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(
         fc.array(fc.record({ price: fc.integer({ min: 0, max: 2_000_000 }), qty: fc.integer({ min: 1, max: 5 }), bp: fc.integer({ min: 0, max: 10000 }), rate: rateArb }), {
           minLength: 1,
@@ -167,7 +169,7 @@ describe('taxSummaryByRate', () => {
     const c = { ...computeLine({ unitPricePaise: 200000, qty: 1, taxRateBp: 500 }), taxRateBp: 500 }
     expect(taxSummaryByRate([a, b, c])).toEqual([
       { taxRateBp: 0, taxablePaise: 50000, cgstPaise: 0, sgstPaise: 0 },
-      { taxRateBp: 500, taxablePaise: 300000, cgstPaise: 7500, sgstPaise: 7500 }
+      { taxRateBp: 500, taxablePaise: 285714, cgstPaise: 7143, sgstPaise: 7143 }
     ])
   })
 })

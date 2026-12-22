@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Alert, Avatar, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
-import { IconBrandWhatsapp, IconCake, IconCalendarPlus, IconGenderBigender, IconPencil, IconPhone } from '@tabler/icons-react'
+import { IconBrandWhatsapp, IconCake, IconCalendarPlus, IconGenderBigender, IconPencil, IconMail, IconPhone } from '@tabler/icons-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { PatientDetail as Detail } from '@shared/patients'
 import { call, errorMessage } from '../api'
@@ -68,6 +68,7 @@ export function PatientDetail() {
                 </Fact>
                 <Fact icon={<IconGenderBigender size={16} />}>{GENDER_LABEL[patient.gender]}</Fact>
                 <Fact icon={<IconPhone size={16} />}>{patient.mobile}</Fact>
+                {patient.email && <Fact icon={<IconMail size={16} />}>{patient.email}</Fact>}
                 <Fact icon={<IconBrandWhatsapp size={16} />}>{patient.whatsappConsent ? 'Agreed to WhatsApp messages' : 'No WhatsApp consent'}</Fact>
               </Group>
             </div>

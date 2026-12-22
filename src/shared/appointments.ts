@@ -109,6 +109,8 @@ export interface AppointmentDetail extends DayAppointment {
   cancelledAt: string | null
   cancelReason: string | null
   lines: VisitLine[]
+  /** The current (not cancelled) invoice, once billed. */
+  invoiceId: number | null
 }
 
 export type StatusAction = 'check_in' | 'complete' | 'no_show' | 'cancel' | 'undo'

@@ -9,8 +9,8 @@ The plan this follows: https://claude.ai/artifact/KAT3ACud5sfNFBqosxT2Pf
 ## Status
 
 Phase 0 (foundations) is done. Phase 1 in progress: sign-in, first-run setup with the recovery key,
-staff accounts and roles, and patients (register, duplicate check, search, edit, visit history)
-work. Appointments, billing, the daily closing report and backups come next.
+staff accounts and roles, patients, appointments, and billing (GST-inclusive prices, invoices,
+payments, refunds, printing) work. The daily closing report, services & prices and backups come next.
 
 ## Development (macOS)
 

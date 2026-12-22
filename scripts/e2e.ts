@@ -5,7 +5,7 @@
  *   npm run e2e        # builds first
  */
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DEV_DB_KEY } from '../src/main/dev'
 import { addDays, istDate } from '../src/shared/dates'
@@ -237,6 +237,55 @@ console.log('Seeded data')
     await check('quick complete from Today', () => page.getByRole('row').nth(1).getByText('Completed').waitFor())
     await shot(page, 'today-after-quick-actions')
   }
+
+  // Billing: part payment by reception, then refund and cancel by the administrator
+  await page.getByRole('navigation').getByText('Billing', { exact: true }).click()
+  await page.getByRole('button', { name: 'Bill', exact: true }).first().click()
+  await shot(page, 'bill-dialog')
+  await page.getByRole('dialog').getByLabel('Amount received').fill('100')
+  await page.getByRole('button', { name: 'Make invoice' }).click()
+  await check('invoice made with a part payment', () => page.getByTestId('invoice').getByText('Balance :').waitFor())
+  await check('reception can’t refund', async () => {
+    if ((await page.getByRole('button', { name: 'Refund' }).count()) > 0) throw new Error('Refund button visible')
+  })
+  await page.getByRole('button', { name: 'Take payment' }).click()
+  await page.getByRole('dialog').getByText('UPI', { exact: true }).click()
+  await page.getByRole('button', { name: 'Save payment' }).click()
+  await check('balance paid', () => page.getByText('Paid', { exact: true }).waitFor())
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  await shot(page, 'invoice')
+  const pdf = await app.evaluate(async ({ BrowserWindow }) =>
+    (await BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: 'A5', preferCSSPageSize: false, landscape: true, printBackground: true })).toString('base64')
+  )
+  writeFileSync(`${OUT}/invoice.pdf`, Buffer.from(pdf, 'base64'))
+  await check('invoice prints on one A5 page', async () => {
+    if (!/\/Count 1\b/.test(Buffer.from(pdf, 'base64').toString('latin1'))) throw new Error('More than one page')
+  })
+  const invoiceUrl = await page.evaluate(() => location.hash)
+
+  await page.getByLabel('Account menu').click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.getByLabel('User name').fill('admin')
+  await page.getByLabel(/^Password/).fill('admin-dev-1')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByText('Sample Admin').waitFor({ timeout: 20000 })
+  await page.evaluate((h) => (location.hash = h), invoiceUrl)
+  await page.getByRole('button', { name: 'Refund' }).click()
+  await page.getByRole('dialog').getByLabel('Reason').fill('Test refund')
+  await page.getByRole('button', { name: 'Record refund' }).click()
+  await page.getByRole('button', { name: 'Cancel invoice' }).click()
+  await page.getByRole('dialog').getByLabel('Reason').fill('Billed by mistake')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel invoice' }).click()
+  await check('refunded and cancelled by the administrator', () => page.getByText('CANCELLED: Billed by mistake').waitFor())
+
+  await page.getByRole('navigation').getByText('Settings', { exact: true }).click()
+  await page.getByLabel('GSTIN').fill('123')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await check('a wrong GSTIN is refused', () => page.getByText(/Check the GSTIN/).waitFor())
+  await page.getByLabel('GSTIN').fill('36AAAAA0000A1Z5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await check('clinic details saved', () => page.getByText('Saved.').waitFor())
+  await shot(page, 'settings')
   await app.close()
 }
 

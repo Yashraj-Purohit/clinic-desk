@@ -28,11 +28,9 @@ describe('IST dates', () => {
 })
 
 describe('numbering', () => {
-  it('formats invoice numbers within 16 characters', () => {
-    expect(formatInvoiceNo('DC', '2026-27', 1)).toBe('DC/2026-27/00001')
-    expect(() => formatInvoiceNo('CLINIC', '2026-27', 1)).toThrow(/longer than 16/)
-    expect(() => formatInvoiceNo('D_', '2026-27', 1)).toThrow(/may only use/)
-    expect(() => formatInvoiceNo('DC', '2026-27', 0)).toThrow()
+  it('formats invoice numbers like the clinic’s own', () => {
+    expect(formatInvoiceNo(12)).toBe('INV12')
+    expect(() => formatInvoiceNo(0)).toThrow()
   })
 
   it('formats patient codes and appointment references', () => {

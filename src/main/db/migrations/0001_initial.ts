@@ -31,6 +31,8 @@ CREATE TABLE doctors (
   id              INTEGER PRIMARY KEY,
   full_name       TEXT NOT NULL,
   registration_no TEXT,
+  qualifications  TEXT,
+  phone           TEXT,
   active          INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
@@ -45,6 +47,7 @@ CREATE TABLE patients (
   gender              TEXT NOT NULL CHECK (gender IN ('female', 'male', 'other')),
   mobile              TEXT NOT NULL,
   mobile_norm         TEXT NOT NULL CHECK (length(mobile_norm) = 10 AND mobile_norm NOT GLOB '*[^0-9]*'),
+  email               TEXT,
   registered_at       TEXT NOT NULL,
   merged_into_id      INTEGER REFERENCES patients (id),
   created_by          INTEGER REFERENCES users (id),
@@ -110,16 +113,12 @@ CREATE TABLE appointments (
 CREATE INDEX appointments_starts ON appointments (starts_at);
 CREATE INDEX appointments_patient ON appointments (patient_id);
 
-CREATE TABLE invoice_sequences (
-  fy       TEXT PRIMARY KEY,
-  last_seq INTEGER NOT NULL CHECK (last_seq >= 0)
-) STRICT;
-
+-- Prices, gross and discount include GST; taxable is what is left after taking the GST out.
 CREATE TABLE invoices (
   id               INTEGER PRIMARY KEY,
   invoice_no       TEXT NOT NULL UNIQUE CHECK (length(invoice_no) <= 16),
   fy               TEXT NOT NULL,
-  seq              INTEGER NOT NULL CHECK (seq >= 1),
+  seq              INTEGER NOT NULL UNIQUE CHECK (seq >= 1),
   appointment_id   INTEGER NOT NULL REFERENCES appointments (id),
   patient_id       INTEGER NOT NULL REFERENCES patients (id),
   doc_type         TEXT NOT NULL CHECK (doc_type IN ('bill_of_supply', 'tax_invoice', 'invoice_cum_bos')),
@@ -127,7 +126,7 @@ CREATE TABLE invoices (
   clinic_snapshot  TEXT NOT NULL CHECK (json_valid(clinic_snapshot)),
   gross_paise      INTEGER NOT NULL CHECK (gross_paise >= 0),
   discount_paise   INTEGER NOT NULL CHECK (discount_paise BETWEEN 0 AND gross_paise),
-  taxable_paise    INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise),
+  taxable_paise    INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise - cgst_paise - sgst_paise),
   cgst_paise       INTEGER NOT NULL CHECK (cgst_paise >= 0),
   sgst_paise       INTEGER NOT NULL CHECK (sgst_paise >= 0),
   round_off_paise  INTEGER NOT NULL CHECK (round_off_paise BETWEEN -50 AND 50),
@@ -138,7 +137,6 @@ CREATE TABLE invoices (
   cancelled_at     TEXT,
   cancelled_by     INTEGER REFERENCES users (id),
   cancel_reason    TEXT,
-  UNIQUE (fy, seq),
   CHECK (status = 'issued' OR (cancelled_at IS NOT NULL AND coalesce(length(trim(cancel_reason)), 0) > 0))
 ) STRICT;
 CREATE INDEX invoices_issued ON invoices (issued_at);
@@ -159,7 +157,7 @@ CREATE TABLE appointment_items (
   discount_type    TEXT CHECK (discount_type IS NULL OR discount_type IN ('pct', 'flat')),
   discount_value   INTEGER CHECK (discount_value IS NULL OR discount_value >= 0),
   discount_paise   INTEGER NOT NULL DEFAULT 0 CHECK (discount_paise BETWEEN 0 AND gross_paise),
-  taxable_paise    INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise),
+  taxable_paise    INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise - cgst_paise - sgst_paise),
   tax_rate_bp      INTEGER NOT NULL CHECK (tax_rate_bp BETWEEN 0 AND 10000 AND tax_rate_bp % 2 = 0),
   cgst_paise       INTEGER NOT NULL CHECK (cgst_paise >= 0),
   sgst_paise       INTEGER NOT NULL CHECK (sgst_paise = cgst_paise),
@@ -178,7 +176,6 @@ CREATE INDEX appointment_items_invoice ON appointment_items (invoice_id);
 CREATE TABLE invoice_lines (
   id                  INTEGER PRIMARY KEY,
   invoice_id          INTEGER NOT NULL REFERENCES invoices (id),
-  appointment_item_id INTEGER NOT NULL REFERENCES appointment_items (id),
   line_no             INTEGER NOT NULL CHECK (line_no >= 1),
   name                TEXT NOT NULL,
   category            TEXT NOT NULL CHECK (category IN ('consultation', 'procedure')),
@@ -188,7 +185,7 @@ CREATE TABLE invoice_lines (
   unit_price_paise    INTEGER NOT NULL CHECK (unit_price_paise >= 0),
   gross_paise         INTEGER NOT NULL CHECK (gross_paise = unit_price_paise * qty),
   discount_paise      INTEGER NOT NULL CHECK (discount_paise BETWEEN 0 AND gross_paise),
-  taxable_paise       INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise),
+  taxable_paise       INTEGER NOT NULL CHECK (taxable_paise = gross_paise - discount_paise - cgst_paise - sgst_paise),
   tax_rate_bp         INTEGER NOT NULL CHECK (tax_rate_bp BETWEEN 0 AND 10000 AND tax_rate_bp % 2 = 0),
   cgst_paise          INTEGER NOT NULL CHECK (cgst_paise >= 0),
   sgst_paise          INTEGER NOT NULL CHECK (sgst_paise = cgst_paise),

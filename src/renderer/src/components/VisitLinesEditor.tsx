@@ -152,7 +152,7 @@ export function VisitLinesEditor({
                 <Text size="xs" c="dimmed">
                   {p.discount > 0 && `−${formatRupees(p.discount)}`}
                   {p.discount > 0 && p.tax > 0 && ' · '}
-                  {p.tax > 0 && `GST ${formatRupees(p.tax)}`}
+                  {p.tax > 0 && `incl. GST ${formatRupees(p.tax)}`}
                 </Text>
               )}
             </>

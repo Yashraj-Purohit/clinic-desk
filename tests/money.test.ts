@@ -12,7 +12,7 @@ describe('divRoundHalfUp', () => {
   })
 
   it('never differs from the exact quotient by more than half', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(fc.integer({ min: -1e12, max: 1e12 }), fc.integer({ min: 1, max: 1e6 }), (n, d) => {
         const q = divRoundHalfUp(n, d)
         expect(Math.abs(q * d - n) * 2).toBeLessThanOrEqual(d)
@@ -55,7 +55,7 @@ describe('formatRupees', () => {
   })
 
   it('round-trips with parseRupees', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(fc.integer({ min: 0, max: 1e12 }), (paise) => {
         expect(parseRupees(formatRupees(paise))).toBe(paise)
       })

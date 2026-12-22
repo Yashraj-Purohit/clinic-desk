@@ -8,6 +8,7 @@ import {
   IconCircleCheck,
   IconDoorEnter,
   IconEdit,
+  IconReceipt,
   IconUserX,
   IconX
 } from '@tabler/icons-react'
@@ -17,6 +18,7 @@ import { istDate, istTime } from '@shared/dates'
 import { call, errorMessage } from '../api'
 import { formatDateTime, formatRupees, formatTime, GENDER_LABEL, longDate } from '../format'
 import { initials, PageHeader, StatusBadge } from '../components/ui'
+import { BillDialog } from '../components/BillDialog'
 import { SlotPicker } from '../components/SlotPicker'
 import { draftFromLine, toLineInputs, VisitLinesEditor, type DraftLine } from '../components/VisitLinesEditor'
 
@@ -42,7 +44,7 @@ export function AppointmentDetail() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>((location.state as { booked?: boolean } | null)?.booked ? 'Appointment booked.' : null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'cancel' | 'move' | 'services' | null>(null)
+  const [dialog, setDialog] = useState<'cancel' | 'move' | 'services' | 'bill' | null>(null)
 
   const load = useCallback(() => {
     call('appointments:get', Number(id)).then(setAppt, (e) => setError(errorMessage(e)))
@@ -72,7 +74,6 @@ export function AppointmentDetail() {
   const billed = appt.lines.some((l) => l.billed)
   const editable = !billed && (appt.status === 'booked' || appt.status === 'checked_in' || appt.status === 'completed')
   const p = appt.patient
-  const subtotal = appt.lines.reduce((s, l) => s + l.taxablePaise, 0)
   const tax = appt.lines.reduce((s, l) => s + l.taxPaise, 0)
 
   return (
@@ -187,7 +188,7 @@ export function AppointmentDetail() {
               <Table.Th ta="right">Qty</Table.Th>
               <Table.Th ta="right">Price</Table.Th>
               <Table.Th ta="right">Discount</Table.Th>
-              <Table.Th ta="right">GST</Table.Th>
+              <Table.Th ta="right">GST included</Table.Th>
               <Table.Th ta="right">Amount</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -208,7 +209,7 @@ export function AppointmentDetail() {
           <Table.Tfoot>
             <Table.Tr>
               <Table.Td colSpan={5} ta="right" c="dimmed">
-                After discount {formatRupees(subtotal)} · GST {formatRupees(tax)}
+                {tax > 0 && `Includes GST of ${formatRupees(tax)}`}
               </Table.Td>
               <Table.Td ta="right" fw={800} fz="lg">
                 {formatRupees(appt.totalPaise)}
@@ -216,11 +217,22 @@ export function AppointmentDetail() {
             </Table.Tr>
           </Table.Tfoot>
         </Table>
-        <Text size="xs" c="dimmed" mt="xs">
-          Estimate. The bill is made in Billing once the visit is completed.
-        </Text>
+        {appt.status === 'completed' && (
+          <Group justify="flex-end" mt="md">
+            {appt.invoiceId ? (
+              <Button leftSection={<IconReceipt size={18} />} onClick={() => navigate(`/billing/${appt.invoiceId}`)}>
+                View invoice
+              </Button>
+            ) : (
+              <Button leftSection={<IconReceipt size={18} />} onClick={() => setDialog('bill')}>
+                Bill this visit
+              </Button>
+            )}
+          </Group>
+        )}
       </Card>
 
+      {dialog === 'bill' && <BillDialog visit={appt} onClose={() => setDialog(null)} />}
       <CancelDialog opened={dialog === 'cancel'} onClose={() => setDialog(null)} busy={busy === 'cancel'} onConfirm={(r) => void act('cancel', r)} />
       {options && dialog === 'move' && (
         <RescheduleDialog

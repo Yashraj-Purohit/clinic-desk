@@ -22,6 +22,7 @@ export function PatientForm({ patient, initialName, onSaved, onOpenExisting, onC
     dob: patient?.dob ?? '',
     age: patient && patient.dob === null ? (patient.age ?? '') : ('' as number | ''),
     mobile: patient?.mobile ?? '',
+    email: patient?.email ?? '',
     whatsappConsent: patient?.whatsappConsent ?? false
   })
   const [error, setError] = useState<string | null>(null)
@@ -35,6 +36,7 @@ export function PatientForm({ patient, initialName, onSaved, onOpenExisting, onC
       dob: form.knowsDob ? form.dob || null : null,
       age: form.knowsDob ? null : form.age === '' ? null : Number(form.age),
       mobile: form.mobile,
+      email: form.email || null,
       whatsappConsent: form.whatsappConsent
     }
   }
@@ -178,6 +180,15 @@ export function PatientForm({ patient, initialName, onSaved, onOpenExisting, onC
           required
           inputMode="tel"
           maxLength={20}
+          w={340}
+        />
+        <TextInput
+          type="email"
+          label="Email (optional)"
+          description="Printed on the invoice."
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.currentTarget.value })}
+          maxLength={120}
           w={340}
         />
         <Checkbox

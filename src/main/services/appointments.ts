@@ -144,6 +144,20 @@ export function weekSchedule(db: Database, date: unknown, now = new Date()): Day
   return Array.from({ length: 7 }, (_, i) => daySchedule(db, addDays(first, i), now))
 }
 
+/** Completed visits with services not yet billed, newest first. */
+export function unbilledVisits(db: Database, now = new Date()): DayAppointment[] {
+  const today = istDate(now)
+  return (
+    db
+      .prepare(
+        `${APPT_SELECT} WHERE a.status = 'completed'
+            AND EXISTS (SELECT 1 FROM appointment_items i WHERE i.appointment_id = a.id AND i.invoice_id IS NULL)
+          ORDER BY a.starts_at DESC LIMIT 200`
+      )
+      .all() as ApptRow[]
+  ).map((r) => toDayAppointment(r, today))
+}
+
 export function getAppointment(db: Database, apptId: number, now = new Date()): AppointmentDetail {
   const r = db.prepare(`${APPT_SELECT} WHERE a.id = ?`).get(apptId) as ApptRow | undefined
   if (!r) throw new AppError('NOT_FOUND', 'Appointment not found')
@@ -190,7 +204,8 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
     completedAt: r.completed_at,
     cancelledAt: r.cancelled_at,
     cancelReason: r.cancel_reason,
-    lines
+    lines,
+    invoiceId: (db.prepare("SELECT id FROM invoices WHERE appointment_id = ? AND status = 'issued'").get(apptId) as { id: number } | undefined)?.id ?? null
   }
 }
 

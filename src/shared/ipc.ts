@@ -4,7 +4,8 @@
  */
 import type { SessionUser, SetupStatus, StaffMember } from './auth'
 import type { PatientDetail, PatientInput, PatientSummary } from './patients'
-import type { AppointmentDetail, BookingInput, BookingOptions, DaySchedule, StatusAction, VisitLineInput } from './appointments'
+import type { ClinicSettings, InvoiceDetail, InvoiceSummary, PaymentInput } from './billing'
+import type { AppointmentDetail, BookingInput, BookingOptions, DayAppointment, DaySchedule, StatusAction, VisitLineInput } from './appointments'
 
 export interface SystemStatus {
   appVersion: string
@@ -67,6 +68,15 @@ export interface Channels {
   'appointments:status': { args: [id: number, action: StatusAction, reason?: string]; result: AppointmentDetail }
   'appointments:reschedule': { args: [id: number, input: { date: string; time: string; durationMin: number; remarks?: string | null }]; result: AppointmentDetail }
   'appointments:updateLines': { args: [id: number, lines: VisitLineInput[]]; result: AppointmentDetail }
+  'billing:unbilled': { args: []; result: DayAppointment[] }
+  'billing:list': { args: [date: string, query: string]; result: InvoiceSummary[] }
+  'billing:get': { args: [id: number]; result: InvoiceDetail }
+  'billing:issue': { args: [appointmentId: number, payment: PaymentInput | null]; result: InvoiceDetail }
+  'billing:pay': { args: [id: number, payment: PaymentInput]; result: InvoiceDetail }
+  'billing:refund': { args: [id: number, refund: PaymentInput & { note: string }]; result: InvoiceDetail }
+  'billing:cancel': { args: [id: number, reason: string]; result: InvoiceDetail }
+  'settings:clinic': { args: []; result: ClinicSettings }
+  'settings:saveClinic': { args: [input: Omit<ClinicSettings, 'numberingStarted'>]; result: ClinicSettings }
 }
 
 export type Channel = keyof Channels
@@ -96,7 +106,16 @@ export const CHANNELS: readonly Channel[] = [
   'appointments:book',
   'appointments:status',
   'appointments:reschedule',
-  'appointments:updateLines'
+  'appointments:updateLines',
+  'billing:unbilled',
+  'billing:list',
+  'billing:get',
+  'billing:issue',
+  'billing:pay',
+  'billing:refund',
+  'billing:cancel',
+  'settings:clinic',
+  'settings:saveClinic'
 ]
 
 /** What the preload script exposes as `window.clinic`. */

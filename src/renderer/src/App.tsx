@@ -29,6 +29,9 @@ import { Staff } from './pages/Staff'
 import { Calendar } from './pages/Calendar'
 import { BookAppointment } from './pages/BookAppointment'
 import { AppointmentDetail } from './pages/AppointmentDetail'
+import { Billing } from './pages/Billing'
+import { InvoicePage } from './pages/InvoicePage'
+import { ClinicSettingsPage } from './pages/ClinicSettingsPage'
 import { ChangePassword } from './components/ChangePassword'
 import { HeaderSearch } from './components/HeaderSearch'
 import { initials } from './components/ui'
@@ -45,14 +48,14 @@ const DESK: Section[] = [
   { path: '/', label: 'Today', icon: IconSun },
   { path: '/patients', label: 'Patients', icon: IconUsers },
   { path: '/calendar', label: 'Appointments', icon: IconCalendarEvent },
-  { path: '/billing', label: 'Billing', icon: IconReceipt, description: 'Review visit lines, apply discounts, issue GST invoices and record payments.' },
+  { path: '/billing', label: 'Billing', icon: IconReceipt },
   { path: '/reports', label: 'Daily closing', icon: IconReportMoney, description: 'Visits, billing and collections for a date or range, with Excel, PDF and print.' }
 ]
 
 const ADMIN: Section[] = [
   { path: '/services', label: 'Services & prices', icon: IconListDetails, description: 'Consultations and procedures, prices, SAC codes and tax rates.' },
   { path: '/staff', label: 'Staff', icon: IconUserCog },
-  { path: '/settings', label: 'Settings', icon: IconSettings, description: 'Clinic details, GSTIN, invoice numbering, message templates and backups.' }
+  { path: '/settings', label: 'Settings', icon: IconSettings }
 ]
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Administrator', reception: 'Reception' }
@@ -114,7 +117,7 @@ export function App() {
 
   return (
     <AppShell header={{ height: 60 }} navbar={left ? { width: 232, breakpoint: 0 } : undefined} padding="xl">
-      <AppShell.Header px="lg">
+      <AppShell.Header px="lg" className="no-print">
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group h="100%" gap="lg" wrap="nowrap">
             <Group gap={8} wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
@@ -214,7 +217,7 @@ export function App() {
       </AppShell.Header>
 
       {left && (
-        <AppShell.Navbar p="sm" aria-label="Main">
+        <AppShell.Navbar p="sm" aria-label="Main" className="no-print">
           {DESK.map(sideLink)}
           {isAdmin && (
             <>
@@ -237,7 +240,10 @@ export function App() {
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/calendar/new" element={<BookAppointment key={location.search} />} />
             <Route path="/appointments/:id" element={<AppointmentDetail />} />
+            <Route path="/billing" element={<Billing />} />
+            <Route path="/billing/:id" element={<InvoicePage />} />
             {isAdmin && <Route path="/staff" element={<Staff />} />}
+            {isAdmin && <Route path="/settings" element={<ClinicSettingsPage />} />}
             {[...DESK, ...(isAdmin ? ADMIN : [])]
               .filter((s) => s.description)
               .map((s) => (

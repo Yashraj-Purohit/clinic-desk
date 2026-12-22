@@ -2,10 +2,10 @@ import { assertNonNegativePaise, divRoundHalfUp, formatRupees, MoneyError, type 
 
 /**
  * Billing arithmetic, in the order the clinic asked for:
- *   gross = price × qty
- *   taxable (discounted base) = gross − discount   (a discount can never exceed gross)
- *   tax = taxable × rate, split equally into CGST and SGST (intra-state supply)
- *   total = taxable + tax
+ *   gross = price × qty, where the price already includes GST
+ *   total = gross − discount   (a discount can never exceed gross)
+ *   tax = the GST contained in total, split equally into CGST and SGST (intra-state supply)
+ *   taxable = total − tax
  * Rates are in basis points: 500 = 5%, 1800 = 18%, 0 = exempt.
  * Each line is rounded on its own, to the paisa, half up.
  */
@@ -75,20 +75,24 @@ export function computeLine(input: LineInput): LineAmounts {
   const grossPaise = unitPricePaise * qty
   assertNonNegativePaise(grossPaise, 'Price × quantity')
   const discount = discountPaise(grossPaise, input.discount)
-  const taxablePaise = grossPaise - discount
-  const halfRateBp = taxRateBp / 2
-  const cgstPaise = divRoundHalfUp(taxablePaise * halfRateBp, 10000)
+  const totalPaise = grossPaise - discount
+  const cgstPaise = divRoundHalfUp(totalPaise * (taxRateBp / 2), 10000 + taxRateBp)
   const sgstPaise = cgstPaise
   const taxPaise = cgstPaise + sgstPaise
   return {
     grossPaise,
     discountPaise: discount,
-    taxablePaise,
+    taxablePaise: totalPaise - taxPaise,
     cgstPaise,
     sgstPaise,
     taxPaise,
-    totalPaise: taxablePaise + taxPaise
+    totalPaise
   }
+}
+
+/** An amount that includes GST, shown without it (the invoice's "Unit Cost" and "Discount" columns). */
+export function withoutTax(paise: Paise, taxRateBp: number): Paise {
+  return divRoundHalfUp(paise * 10000, 10000 + taxRateBp)
 }
 
 export interface BillTotals {

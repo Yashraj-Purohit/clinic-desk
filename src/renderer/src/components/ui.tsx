@@ -1,3 +1,4 @@
+import type { InvoiceSummary } from '@shared/billing'
 import type { ReactNode } from 'react'
 import { Anchor, Badge, Breadcrumbs, Card, Group, Text, Title } from '@mantine/core'
 import { useNavigate } from 'react-router-dom'
@@ -82,4 +83,14 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('')
+}
+
+export function InvoiceBadge({ invoice: v }: { invoice: Pick<InvoiceSummary, 'status' | 'paidPaise' | 'totalPaise'> }) {
+  const [label, color] =
+    v.status === 'cancelled' ? ['Cancelled', 'gray'] : v.paidPaise >= v.totalPaise ? ['Paid', 'emerald'] : v.paidPaise > 0 ? ['Part paid', 'yellow'] : ['Unpaid', 'red']
+  return (
+    <Badge variant="light" color={color} radius="sm">
+      {label}
+    </Badge>
+  )
 }
