@@ -1,5 +1,7 @@
-import { app, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
 import log from 'electron-log/main'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Database } from './db/open'
 import { schemaVersion } from './db/migrate'
 import type { Session } from './session'
@@ -13,14 +15,17 @@ import * as appts from './services/appointments'
 import * as billing from './services/billing'
 import { listServices, saveService } from './services/catalog'
 import { getClinicSettings, saveClinicSettings } from './services/clinic'
-import { getSetting } from './services/audit'
-import { bool, id, obj } from './services/validate'
+import { closingCsv, closingReport } from './services/reports'
+import { audit, getSetting } from './services/audit'
+import { bool, id, obj, oneOf } from './services/validate'
 
 type Access = 'public' | 'user' | 'admin'
 
 interface Context {
   /** Present for 'user' and 'admin' handlers. */
   user: SessionUser
+  /** The window that asked. */
+  sender: WebContents
 }
 
 export interface IpcDeps {
@@ -43,7 +48,7 @@ export function registerIpc({ db, session, recoveryKey, isAppUrl }: IpcDeps): vo
         const user = session.current()
         if (access !== 'public' && !user) throw new AppError('NOT_SIGNED_IN', 'Please sign in again')
         if (access === 'admin' && user?.role !== 'admin') throw new AppError('FORBIDDEN', 'Only an administrator can do this')
-        const data = await handler({ user: user as SessionUser }, ...args)
+        const data = await handler({ user: user as SessionUser, sender: event.sender }, ...args)
         return { ok: true, data: data === undefined ? null : data }
       } catch (error) {
         if (isAppError(error)) return { ok: false, code: error.code, message: error.message, details: error.details }
@@ -144,6 +149,30 @@ export function registerIpc({ db, session, recoveryKey, isAppUrl }: IpcDeps): vo
   handle('billing:pay', 'user', ({ user }, invoiceId, payment) => billing.addPayment(db, user, id(invoiceId), payment))
   handle('billing:refund', 'admin', ({ user }, invoiceId, refund) => billing.refundPayment(db, user, id(invoiceId), refund))
   handle('billing:cancel', 'admin', ({ user }, invoiceId, reason) => billing.cancelInvoice(db, user, id(invoiceId), reason))
+
+  // Daily closing report -----------------------------------------------------------------------
+  handle('reports:closing', 'user', (_ctx, from, to) => closingReport(db, from, to))
+  handle('reports:save', 'user', async ({ user, sender }, formatInput, from, to) => {
+    const format = oneOf(formatInput, 'format', ['excel', 'pdf'] as const)
+    const report = closingReport(db, from, to)
+    // The PDF is the report page itself, as it would print.
+    const content = format === 'excel' ? closingCsv(report) : await sender.printToPDF({ pageSize: 'A4', landscape: true, printBackground: true })
+    const ext = format === 'excel' ? 'csv' : 'pdf'
+    const name = `Daily closing ${report.from}${report.to === report.from ? '' : ` to ${report.to}`}.${ext}`
+    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(sender)!, {
+      defaultPath: join(app.getPath('documents'), name),
+      filters: [{ name: format === 'excel' ? 'Excel (CSV)' : 'PDF', extensions: [ext] }]
+    })
+    if (canceled || !filePath) return false
+    try {
+      await writeFile(filePath, content)
+    } catch (error) {
+      log.error('Saving the report failed', error)
+      throw new AppError('CONFLICT', 'Couldn’t save the file. If it is open in another program, close it and try again.')
+    }
+    audit(db, { userId: user.id, action: 'report.export', entity: 'report', after: { format, from: report.from, to: report.to } })
+    return true
+  })
 
   // Services and prices (administrator) ---------------------------------------------------------
   handle('services:list', 'admin', () => listServices(db))

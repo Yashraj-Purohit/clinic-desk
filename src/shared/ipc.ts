@@ -5,6 +5,7 @@
 import type { SessionUser, SetupStatus, StaffMember } from './auth'
 import type { PatientDetail, PatientInput, PatientSummary } from './patients'
 import type { ClinicSettings, InvoiceDetail, InvoiceSummary, PaymentInput } from './billing'
+import type { ClosingReport } from './reports'
 import type { AppointmentDetail, BookingInput, BookingOptions, DayAppointment, DaySchedule, ServiceItem, StatusAction, VisitLineInput } from './appointments'
 
 export interface SystemStatus {
@@ -75,6 +76,9 @@ export interface Channels {
   'billing:pay': { args: [id: number, payment: PaymentInput]; result: InvoiceDetail }
   'billing:refund': { args: [id: number, refund: PaymentInput & { note: string }]; result: InvoiceDetail }
   'billing:cancel': { args: [id: number, reason: string]; result: InvoiceDetail }
+  'reports:closing': { args: [from: string, to: string]; result: ClosingReport }
+  /** Asks where to save, then writes the file. False if the person closed the dialog. */
+  'reports:save': { args: [format: 'excel' | 'pdf', from: string, to: string]; result: boolean }
   'services:list': { args: []; result: ServiceItem[] }
   'services:save': { args: [id: number | null, input: Omit<ServiceItem, 'id'>]; result: ServiceItem[] }
   'settings:clinic': { args: []; result: ClinicSettings }
@@ -116,6 +120,8 @@ export const CHANNELS: readonly Channel[] = [
   'billing:pay',
   'billing:refund',
   'billing:cancel',
+  'reports:closing',
+  'reports:save',
   'services:list',
   'services:save',
   'settings:clinic',

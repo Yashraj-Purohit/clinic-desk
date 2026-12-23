@@ -302,6 +302,26 @@ console.log('Seeded data')
   })
   const invoiceUrl = await page.evaluate(() => location.hash)
 
+  // Daily closing: today, then a range, saved both ways (the save dialog is answered by the test)
+  await page.getByRole('navigation').getByText('Daily closing').click()
+  await check('today’s closing report opens', () => page.getByText('Money received this day').waitFor())
+  await shot(page, 'closing-today')
+  const today = istDate(new Date())
+  await page.evaluate((h) => (location.hash = h), `#/reports?from=${addDays(today, -2)}&to=${today}`)
+  await check('closing report covers a range', () => page.getByText('Money received on these dates').waitFor())
+  await shot(page, 'closing-range')
+  for (const [button, ext] of [['Save for Excel', 'csv'], ['Save PDF', 'pdf']] as const) {
+    const file = `${OUT}/closing.${ext}`
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as unknown as typeof dialog.showSaveDialog
+    }, file)
+    await page.getByRole('button', { name: button }).click()
+    await check(`${button} writes the file`, async () => {
+      await page.getByText('Saved. The file').waitFor()
+      if (!existsSync(file)) throw new Error('No file')
+    })
+  }
+
   await page.getByLabel('Account menu').click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByLabel('User name').fill('admin')

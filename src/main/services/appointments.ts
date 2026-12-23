@@ -139,6 +139,11 @@ function checkDate(date: unknown, now: Date): string {
 export function daySchedule(db: Database, date: unknown, now = new Date()): DaySchedule {
   const day = checkDate(date, now)
   const { start, end } = istDayBoundsUtc(day)
+  return { date: day, ...appointmentsBetween(db, start, end, now) }
+}
+
+/** Appointments between two instants, in time order, with counts per status. */
+export function appointmentsBetween(db: Database, start: string, end: string, now: Date): Omit<DaySchedule, 'date'> {
   const rows = db.prepare(`${APPT_SELECT} WHERE a.starts_at >= ? AND a.starts_at < ? ORDER BY a.starts_at, a.id`).all(start, end) as ApptRow[]
   const counts: Record<AppointmentStatus, number> = { booked: 0, checked_in: 0, completed: 0, cancelled: 0, no_show: 0 }
   const today = istDate(now)
@@ -146,7 +151,7 @@ export function daySchedule(db: Database, date: unknown, now = new Date()): DayS
     counts[r.status]++
     return toDayAppointment(r, today)
   })
-  return { date: day, appointments, counts }
+  return { appointments, counts }
 }
 
 /** Seven days from `date` (for the week view). */

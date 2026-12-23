@@ -115,3 +115,20 @@
     padding: 0 !important;
   }
 }
+
+.nowrap {
+  white-space: nowrap;
+}
+@media print {
+  .report {
+    zoom: 0.75;
+  }
+  .report tr,
+  .report .keep-together {
+    break-inside: avoid;
+  }
+  .report .mantine-Card-root {
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+}

@@ -22,7 +22,6 @@ import type { Role } from '@shared/auth'
 import { useAuth } from './auth'
 import { PAGE_BG } from './theme'
 import { Today } from './pages/Today'
-import { ComingSoon } from './pages/ComingSoon'
 import { Patients } from './pages/Patients'
 import { PatientDetail } from './pages/PatientDetail'
 import { Staff } from './pages/Staff'
@@ -31,6 +30,7 @@ import { BookAppointment } from './pages/BookAppointment'
 import { AppointmentDetail } from './pages/AppointmentDetail'
 import { Billing } from './pages/Billing'
 import { InvoicePage } from './pages/InvoicePage'
+import { ClosingReportPage } from './pages/ClosingReportPage'
 import { Services } from './pages/Services'
 import { ClinicSettingsPage } from './pages/ClinicSettingsPage'
 import { ChangePassword } from './components/ChangePassword'
@@ -42,7 +42,6 @@ interface Section {
   path: string
   label: string
   icon: Icon
-  description?: string
 }
 
 const DESK: Section[] = [
@@ -50,7 +49,7 @@ const DESK: Section[] = [
   { path: '/patients', label: 'Patients', icon: IconUsers },
   { path: '/calendar', label: 'Appointments', icon: IconCalendarEvent },
   { path: '/billing', label: 'Billing', icon: IconReceipt },
-  { path: '/reports', label: 'Daily closing', icon: IconReportMoney, description: 'Visits, billing and collections for a date or range, with Excel, PDF and print.' }
+  { path: '/reports', label: 'Daily closing', icon: IconReportMoney }
 ]
 
 const ADMIN: Section[] = [
@@ -243,14 +242,10 @@ export function App() {
             <Route path="/appointments/:id" element={<AppointmentDetail />} />
             <Route path="/billing" element={<Billing />} />
             <Route path="/billing/:id" element={<InvoicePage />} />
+            <Route path="/reports" element={<ClosingReportPage />} />
             {isAdmin && <Route path="/staff" element={<Staff />} />}
             {isAdmin && <Route path="/services" element={<Services />} />}
             {isAdmin && <Route path="/settings" element={<ClinicSettingsPage />} />}
-            {[...DESK, ...(isAdmin ? ADMIN : [])]
-              .filter((s) => s.description)
-              .map((s) => (
-                <Route key={s.path} path={s.path} element={<ComingSoon title={s.label} description={s.description!} />} />
-              ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Box>
