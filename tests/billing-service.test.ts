@@ -72,6 +72,15 @@ describe('issuing', () => {
     expect(issueInvoice(t.db, desk, completedVisit(), null, new Date('2027-04-02T05:00:00Z')).invoiceNo).toBe('INV13')
   })
 
+  it('breaks a visit waiting for its bill into base price, discount, GST and total', () => {
+    updateVisitLines(t.db, { ...desk, role: 'admin' }, visit, [{ ...line(1), discount: { type: 'flat', paise: 15001 } }, { ...line(3), discount: { type: 'pct', bp: 1000 } }], NOW)
+    const lines = getAppointment(t.db, visit, NOW).lines
+    const [row] = unbilledVisits(t.db, NOW)
+    expect(row.taxPaise).toBeGreaterThan(0)
+    expect(row.discountExTaxPaise).toBe(lines.reduce((sum, l) => sum + withoutTax(l.discountPaise, l.taxRateBp), 0))
+    expect(row.taxablePaise + row.taxPaise).toBe(row.totalPaise)
+  })
+
   it('saves nothing when the payment is wrong', () => {
     expect(() => issueInvoice(t.db, desk, visit, { amountPaise: 720001, method: 'cash' }, NOW)).toThrow(/left to pay/)
     expect(t.db.prepare('SELECT count(*) n FROM invoices').get()).toEqual({ n: 0 })

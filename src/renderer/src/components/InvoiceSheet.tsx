@@ -67,7 +67,7 @@ export function InvoiceSheet({ invoice: v }: { invoice: InvoiceDetail }) {
           {rows.map((r, i) => (
             <tr key={i}>
               <td>
-                {i + 1}. {r.name}
+                {i + 1}. {r.name} {r.hsn && <small>(HSN/SAC {r.hsn})</small>}
               </td>
               <td>{r.taxRateBp ? amount(r.cgstPaise) : '-'}</td>
               <td>{r.taxRateBp ? amount(r.sgstPaise) : '-'}</td>

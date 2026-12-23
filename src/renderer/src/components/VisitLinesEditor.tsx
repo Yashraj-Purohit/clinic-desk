@@ -12,15 +12,17 @@ export interface DraftLine {
   discountMode: 'none' | 'pct' | 'flat'
   discountValue: number
   name: string
+  hsn: string
   priceRupees: number
+  gstPercent: number
 }
 
 let nextKey = 1
 export function emptyLine(serviceId: number | null = null): DraftLine {
-  return { key: nextKey++, serviceId: serviceId ? String(serviceId) : null, qty: 1, discountMode: 'none', discountValue: 0, name: '', priceRupees: 0 }
+  return { key: nextKey++, serviceId: serviceId ? String(serviceId) : null, qty: 1, discountMode: 'none', discountValue: 0, name: '', hsn: '', priceRupees: 0, gstPercent: 0 }
 }
 
-export function draftFromLine(l: { serviceId: number | null; qty: number; discountType: 'pct' | 'flat' | null; discountValue: number | null; name: string; unitPricePaise: number }): DraftLine {
+export function draftFromLine(l: { serviceId: number | null; qty: number; discountType: 'pct' | 'flat' | null; discountValue: number | null; name: string; hsn: string | null; unitPricePaise: number; taxRateBp: number }): DraftLine {
   return {
     key: nextKey++,
     serviceId: l.serviceId ? String(l.serviceId) : null,
@@ -28,7 +30,9 @@ export function draftFromLine(l: { serviceId: number | null; qty: number; discou
     discountMode: l.discountType ?? 'none',
     discountValue: l.discountType === 'pct' ? (l.discountValue ?? 0) / 100 : (l.discountValue ?? 0) / 100,
     name: l.name,
-    priceRupees: l.unitPricePaise / 100
+    hsn: l.hsn ?? '',
+    priceRupees: l.unitPricePaise / 100,
+    gstPercent: l.taxRateBp / 100
   }
 }
 
@@ -43,7 +47,9 @@ export function toLineInputs(lines: DraftLine[]): VisitLineInput[] {
       discount:
         l.discountMode === 'pct' ? { type: 'pct', bp: Math.round(l.discountValue * 100) } : l.discountMode === 'flat' ? { type: 'flat', paise: toPaise(l.discountValue) } : null,
       name: l.name,
-      pricePaise: toPaise(l.priceRupees)
+      pricePaise: toPaise(l.priceRupees),
+      hsn: l.hsn || null,
+      taxRateBp: Math.round(l.gstPercent * 100)
     }))
 }
 
@@ -54,7 +60,7 @@ function preview(line: DraftLine, service: ServiceOption | undefined, rules: Bil
     const price = service.isOther ? toPaise(line.priceRupees) : service.pricePaise
     const discount =
       line.discountMode === 'pct' ? { type: 'pct' as const, bp: Math.round(line.discountValue * 100) } : line.discountMode === 'flat' ? { type: 'flat' as const, paise: toPaise(line.discountValue) } : null
-    const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.taxRateBp })
+    const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.isOther ? Math.round(line.gstPercent * 100) : service.taxRateBp })
     if (rules.maxDiscountBp !== null && a.discountPaise * 10000 > a.grossPaise * rules.maxDiscountBp) {
       return `Reception can give up to ${rules.maxDiscountBp / 100}% off`
     }
@@ -103,11 +109,20 @@ export function VisitLinesEditor({
               nothingFoundMessage="No service by that name"
               maxDropdownHeight={320}
             />
+            {svc && !svc.isOther && (
+              <Text size="xs" c="dimmed">
+                {svc.hsn ? `HSN/SAC ${svc.hsn}` : 'No HSN/SAC number yet. The administrator can add it in Services & prices.'}
+              </Text>
+            )}
             {svc?.isOther && (
-              <Group gap="xs" grow>
-                <TextInput aria-label="Name of the service" placeholder="Name of the service" value={line.name} onChange={(e) => set(line.key, { name: e.currentTarget.value })} />
-                <NumberInput aria-label="Price" placeholder="Price" prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={line.priceRupees} onChange={(v) => set(line.key, { priceRupees: Number(v) || 0 })} />
-              </Group>
+              <>
+                <TextInput label="Name of the service" size="xs" maxLength={80} value={line.name} onChange={(e) => set(line.key, { name: e.currentTarget.value })} />
+                <Group gap="xs" grow>
+                  <TextInput label="HSN/SAC number" size="xs" inputMode="numeric" maxLength={8} value={line.hsn} onChange={(e) => set(line.key, { hsn: e.currentTarget.value })} />
+                  <NumberInput label="Price incl. GST" size="xs" prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={line.priceRupees} onChange={(v) => set(line.key, { priceRupees: Number(v) || 0 })} />
+                  <NumberInput label="GST" size="xs" suffix="%" min={0} max={100} decimalScale={2} value={line.gstPercent} onChange={(v) => set(line.key, { gstPercent: Number(v) || 0 })} />
+                </Group>
+              </>
             )}
           </Stack>
         </Table.Td>

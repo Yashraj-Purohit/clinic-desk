@@ -195,7 +195,14 @@ export function AppointmentDetail() {
           <Table.Tbody>
             {appt.lines.map((l) => (
               <Table.Tr key={l.id}>
-                <Table.Td>{l.name}</Table.Td>
+                <Table.Td>
+                  {l.name}
+                  {l.hsn && (
+                    <Text size="xs" c="dimmed">
+                      HSN/SAC {l.hsn}
+                    </Text>
+                  )}
+                </Table.Td>
                 <Table.Td ta="right">{l.qty}</Table.Td>
                 <Table.Td ta="right">{formatRupees(l.unitPricePaise)}</Table.Td>
                 <Table.Td ta="right">{l.discountPaise ? `−${formatRupees(l.discountPaise)}${l.discountType === 'pct' ? ` (${(l.discountValue ?? 0) / 100}%)` : ''}` : '—'}</Table.Td>

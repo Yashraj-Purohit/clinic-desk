@@ -1,10 +1,11 @@
 import type { InvoiceSummary } from '@shared/billing'
 import type { ReactNode } from 'react'
-import { Anchor, Badge, Breadcrumbs, Card, Group, Text, Title } from '@mantine/core'
+import { Badge, Breadcrumbs, Button, Card, Group, Text, Title } from '@mantine/core'
+import { IconArrowLeft } from '@tabler/icons-react'
 import { useNavigate } from 'react-router-dom'
 import { STATUS_LABEL } from '../format'
 
-/** Title row of every page: optional breadcrumb, title, a line under it, actions on the right. */
+/** Title row of every page: a Back button when a crumb links to a parent page, otherwise the breadcrumb; title, a line under it, actions on the right. */
 export function PageHeader({
   title,
   subtitle,
@@ -17,22 +18,23 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   const navigate = useNavigate()
+  const parent = crumbs?.find((c) => c.to)
   return (
     <div>
-      {crumbs && (
-        <Breadcrumbs mb={6} fz="sm">
-          {crumbs.map((c) =>
-            c.to ? (
-              <Anchor key={c.label} fz="sm" c="dimmed" onClick={() => navigate(c.to!)}>
-                {c.label}
-              </Anchor>
-            ) : (
+      {parent ? (
+        <Button variant="default" size="sm" mb="sm" leftSection={<IconArrowLeft size={18} />} onClick={() => navigate(parent.to!)}>
+          Back to {parent.label.toLowerCase()}
+        </Button>
+      ) : (
+        crumbs && (
+          <Breadcrumbs mb={6} fz="sm">
+            {crumbs.map((c) => (
               <Text key={c.label} fz="sm" c="dimmed">
                 {c.label}
               </Text>
-            )
-          )}
-        </Breadcrumbs>
+            ))}
+          </Breadcrumbs>
+        )
       )}
       <Group justify="space-between" align="flex-end" wrap="nowrap">
         <div>

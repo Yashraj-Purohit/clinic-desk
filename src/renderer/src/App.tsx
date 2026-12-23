@@ -31,6 +31,7 @@ import { BookAppointment } from './pages/BookAppointment'
 import { AppointmentDetail } from './pages/AppointmentDetail'
 import { Billing } from './pages/Billing'
 import { InvoicePage } from './pages/InvoicePage'
+import { Services } from './pages/Services'
 import { ClinicSettingsPage } from './pages/ClinicSettingsPage'
 import { ChangePassword } from './components/ChangePassword'
 import { HeaderSearch } from './components/HeaderSearch'
@@ -53,7 +54,7 @@ const DESK: Section[] = [
 ]
 
 const ADMIN: Section[] = [
-  { path: '/services', label: 'Services & prices', icon: IconListDetails, description: 'Consultations and procedures, prices, SAC codes and tax rates.' },
+  { path: '/services', label: 'Services & prices', icon: IconListDetails },
   { path: '/staff', label: 'Staff', icon: IconUserCog },
   { path: '/settings', label: 'Settings', icon: IconSettings }
 ]
@@ -243,6 +244,7 @@ export function App() {
             <Route path="/billing" element={<Billing />} />
             <Route path="/billing/:id" element={<InvoicePage />} />
             {isAdmin && <Route path="/staff" element={<Staff />} />}
+            {isAdmin && <Route path="/services" element={<Services />} />}
             {isAdmin && <Route path="/settings" element={<ClinicSettingsPage />} />}
             {[...DESK, ...(isAdmin ? ADMIN : [])]
               .filter((s) => s.description)

@@ -8,7 +8,7 @@ import type { DayAppointment } from '@shared/appointments'
 import type { InvoiceSummary } from '@shared/billing'
 import { istDate } from '@shared/dates'
 import { call, errorMessage } from '../api'
-import { formatDateTime, formatRupees } from '../format'
+import { formatDate, formatDateTime, formatRupees, formatTime } from '../format'
 import { BillDialog } from '../components/BillDialog'
 import { InvoiceBadge, PageHeader } from '../components/ui'
 
@@ -58,20 +58,29 @@ export function Billing() {
                 Every completed visit has been billed.
               </Text>
             ) : (
-              <Table verticalSpacing="sm">
+              <Table verticalSpacing="sm" horizontalSpacing="xs">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Visit</Table.Th>
                     <Table.Th>Patient</Table.Th>
                     <Table.Th>Services</Table.Th>
-                    <Table.Th ta="right">Amount</Table.Th>
+                    <Table.Th ta="right">Base price</Table.Th>
+                    <Table.Th ta="right">Discount</Table.Th>
+                    <Table.Th ta="right">After discount</Table.Th>
+                    <Table.Th ta="right">GST</Table.Th>
+                    <Table.Th ta="right">Total</Table.Th>
                     <Table.Th />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
                   {unbilled.map((a) => (
                     <Table.Tr key={a.id}>
-                      <Table.Td>{formatDateTime(a.startsAt)}</Table.Td>
+                      <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                        {formatDate(a.startsAt)}
+                        <Text size="xs" c="dimmed">
+                          {formatTime(a.startsAt)}
+                        </Text>
+                      </Table.Td>
                       <Table.Td>
                         <Text fw={600}>{a.patient.fullName}</Text>
                         <Text size="xs" c="dimmed">
@@ -79,7 +88,22 @@ export function Billing() {
                         </Text>
                       </Table.Td>
                       <Table.Td>{a.services}</Table.Td>
-                      <Table.Td ta="right">{formatRupees(a.totalPaise)}</Table.Td>
+                      <Table.Td ta="right">{formatRupees(a.taxablePaise + a.discountExTaxPaise)}</Table.Td>
+                      <Table.Td ta="right">{a.discountExTaxPaise ? <span style={{ whiteSpace: 'nowrap' }}>−{formatRupees(a.discountExTaxPaise)}</span> : '—'}</Table.Td>
+                      <Table.Td ta="right">{formatRupees(a.taxablePaise)}</Table.Td>
+                      <Table.Td ta="right">
+                        {a.taxPaise ? formatRupees(a.taxPaise) : '—'}
+                        {a.taxPaise > 0 && (
+                          <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                            CGST {formatRupees(a.taxPaise / 2)}
+                            <br />
+                            SGST {formatRupees(a.taxPaise / 2)}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td ta="right" fw={700}>
+                        {formatRupees(a.totalPaise)}
+                      </Table.Td>
                       <Table.Td ta="right">
                         <Group gap="xs" justify="flex-end" wrap="nowrap">
                           <Button size="xs" variant="default" onClick={() => navigate(`/appointments/${a.id}`)}>

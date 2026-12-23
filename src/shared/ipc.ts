@@ -5,7 +5,7 @@
 import type { SessionUser, SetupStatus, StaffMember } from './auth'
 import type { PatientDetail, PatientInput, PatientSummary } from './patients'
 import type { ClinicSettings, InvoiceDetail, InvoiceSummary, PaymentInput } from './billing'
-import type { AppointmentDetail, BookingInput, BookingOptions, DayAppointment, DaySchedule, StatusAction, VisitLineInput } from './appointments'
+import type { AppointmentDetail, BookingInput, BookingOptions, DayAppointment, DaySchedule, ServiceItem, StatusAction, VisitLineInput } from './appointments'
 
 export interface SystemStatus {
   appVersion: string
@@ -75,6 +75,8 @@ export interface Channels {
   'billing:pay': { args: [id: number, payment: PaymentInput]; result: InvoiceDetail }
   'billing:refund': { args: [id: number, refund: PaymentInput & { note: string }]; result: InvoiceDetail }
   'billing:cancel': { args: [id: number, reason: string]; result: InvoiceDetail }
+  'services:list': { args: []; result: ServiceItem[] }
+  'services:save': { args: [id: number | null, input: Omit<ServiceItem, 'id'>]; result: ServiceItem[] }
   'settings:clinic': { args: []; result: ClinicSettings }
   'settings:saveClinic': { args: [input: Omit<ClinicSettings, 'numberingStarted'>]; result: ClinicSettings }
 }
@@ -114,6 +116,8 @@ export const CHANNELS: readonly Channel[] = [
   'billing:pay',
   'billing:refund',
   'billing:cancel',
+  'services:list',
+  'services:save',
   'settings:clinic',
   'settings:saveClinic'
 ]

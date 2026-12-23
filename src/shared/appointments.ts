@@ -19,6 +19,10 @@ export interface DayAppointment {
     mobile: string
   }
   services: string
+  /** Without GST, as the invoice prints it. Base price = taxablePaise + discountExTaxPaise. */
+  discountExTaxPaise: number
+  taxablePaise: number
+  taxPaise: number
   totalPaise: number
 }
 
@@ -35,6 +39,7 @@ export interface ServiceOption {
   pricePaise: number
   taxRateBp: number
   isOther: boolean
+  hsn: string | null
 }
 
 export interface DoctorOption {
@@ -64,14 +69,28 @@ export interface BookingOptions {
   rules: BillingRules
 }
 
+/** A service as the administrator edits it. */
+export interface ServiceItem {
+  id: number
+  category: 'consultation' | 'procedure'
+  name: string
+  /** HSN or SAC number, printed on the invoice. */
+  hsn: string | null
+  pricePaise: number
+  taxRateBp: number
+  active: boolean
+}
+
 /** One service on a visit, as the form sends it. */
 export interface VisitLineInput {
   serviceId: number
   qty: number
   discount: { type: 'pct'; bp: number } | { type: 'flat'; paise: number } | null
-  /** Only for "Other": typed name and price. */
+  /** Only for "Other": everything is typed in. */
   name?: string
   pricePaise?: number
+  hsn?: string | null
+  taxRateBp?: number
 }
 
 export interface BookingInput {
@@ -89,6 +108,7 @@ export interface VisitLine {
   id: number
   serviceId: number | null
   name: string
+  hsn: string | null
   category: 'consultation' | 'procedure'
   qty: number
   unitPricePaise: number

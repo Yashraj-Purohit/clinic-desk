@@ -54,6 +54,7 @@ export interface InvoiceSummary {
 
 export interface InvoiceLine {
   name: string
+  hsn: string | null
   qty: number
   unitPricePaise: number
   discountPaise: number

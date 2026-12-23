@@ -10,7 +10,8 @@ The plan this follows: https://claude.ai/artifact/KAT3ACud5sfNFBqosxT2Pf
 
 Phase 0 (foundations) is done. Phase 1 in progress: sign-in, first-run setup with the recovery key,
 staff accounts and roles, patients, appointments, and billing (GST-inclusive prices, invoices,
-payments, refunds, printing) work. The daily closing report, services & prices and backups come next.
+payments, refunds, printing), and services & prices with HSN/SAC numbers work. The daily closing
+report and backups come next.
 
 ## Development (macOS)
 

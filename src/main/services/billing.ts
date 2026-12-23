@@ -72,7 +72,7 @@ export function getInvoice(db: Database, invoiceId: number): InvoiceDetail {
   if (!r) throw new AppError('NOT_FOUND', 'Invoice not found')
   const lines = db
     .prepare(
-      `SELECT name, qty, unit_price_paise AS unitPricePaise, discount_paise AS discountPaise, tax_rate_bp AS taxRateBp,
+      `SELECT name, sac_code AS hsn, qty, unit_price_paise AS unitPricePaise, discount_paise AS discountPaise, tax_rate_bp AS taxRateBp,
               cgst_paise AS cgstPaise, sgst_paise AS sgstPaise, total_paise AS totalPaise
          FROM invoice_lines WHERE invoice_id = ? ORDER BY line_no`
     )

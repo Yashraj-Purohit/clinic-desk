@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { openDatabase, type Database } from './db/open'
 import { migrate } from './db/migrate'
 import { generateRecoveryKey, loadProtectedKey, saveProtectedKey } from './db/keys'
+import { addClinicList, ensureOtherServices } from './services/catalog'
 import { DEV_DB_KEY, DEV_DB_RELATIVE_PATH } from './dev'
 
 export class MissingKeyError extends Error {
@@ -32,6 +33,8 @@ export function openClinicDatabase(): OpenedDatabase {
     const file = resolve(app.getAppPath(), relative)
     const db = openDatabase(file, DEV_DB_KEY)
     migrate(db)
+    ensureOtherServices(db)
+    addClinicList(db)
     // Development databases only ever hold invented patients.
     db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('synthetic_data', 'true')").run()
     return { db, file, key: DEV_DB_KEY }
@@ -48,5 +51,7 @@ export function openClinicDatabase(): OpenedDatabase {
   }
   const db = openDatabase(file, key)
   migrate(db)
+  ensureOtherServices(db)
+  addClinicList(db)
   return { db, file, key }
 }

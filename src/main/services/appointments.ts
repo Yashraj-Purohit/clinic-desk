@@ -22,6 +22,7 @@ export { allowedActions }
 import type { Gender } from '@shared/patients'
 import { currentAge } from './patients'
 import { audit, getSetting } from './audit'
+import { gstRate, hsnCode } from './catalog'
 import { id as validId, int, obj, oneOf, optionalText, text } from './validate'
 
 // Settings and options ------------------------------------------------------------------------
@@ -50,12 +51,12 @@ function activeServices(db: Database): ServiceOption[] {
   return (
     db
       .prepare(
-        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, t.rate_bp
+        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, s.sac_code, t.rate_bp
            FROM services s JOIN tax_rates t ON t.id = s.default_tax_rate_id
           WHERE s.active = 1 ORDER BY s.category, s.sort_order, s.name`
       )
-      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; rate_bp: number }>
-  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1 }))
+      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; sac_code: string | null; rate_bp: number }>
+  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1, hsn: s.sac_code }))
 }
 
 export function bookingOptions(db: Database, user: SessionUser): BookingOptions {
@@ -91,6 +92,9 @@ interface ApptRow {
   registered_at: string
   mobile: string
   services: string
+  discount_ex_tax: number
+  taxable: number
+  tax: number
   total: number
 }
 
@@ -99,6 +103,10 @@ const APPT_SELECT = `
          a.doctor_id, d.full_name AS doctor_name,
          p.id AS patient_id, p.patient_code, p.full_name, p.gender, p.dob, p.age_at_registration, p.registered_at, p.mobile,
          coalesce((SELECT group_concat(i.name_snapshot, ', ') FROM appointment_items i WHERE i.appointment_id = a.id), '') AS services,
+         -- same rounding as withoutTax() in shared/gst.ts: half up, line by line
+         coalesce((SELECT sum((i.discount_paise * 20000 + 10000 + i.tax_rate_bp) / (2 * (10000 + i.tax_rate_bp))) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS discount_ex_tax,
+         coalesce((SELECT sum(i.taxable_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS taxable,
+         coalesce((SELECT sum(i.cgst_paise + i.sgst_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS tax,
          coalesce((SELECT sum(i.total_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS total
     FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN doctors d ON d.id = a.doctor_id`
 
@@ -112,6 +120,9 @@ function toDayAppointment(r: ApptRow, today: string): DayAppointment {
     remarks: r.remarks,
     patient: { id: r.patient_id, patientCode: r.patient_code, fullName: r.full_name, gender: r.gender, age: currentAge(r, today), mobile: r.mobile },
     services: r.services,
+    discountExTaxPaise: r.discount_ex_tax,
+    taxablePaise: r.taxable,
+    taxPaise: r.tax,
     totalPaise: r.total
   }
 }
@@ -166,6 +177,7 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
       id: number
       service_id: number | null
       name_snapshot: string
+      sac_snapshot: string | null
       category: 'consultation' | 'procedure'
       qty: number
       unit_price_paise: number
@@ -184,6 +196,7 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
       id: l.id,
       serviceId: l.service_id,
       name: l.name_snapshot,
+      hsn: l.sac_snapshot,
       category: l.category,
       qty: l.qty,
       unitPricePaise: l.unit_price_paise,
@@ -242,10 +255,16 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
 
     let name = svc.name
     let unitPricePaise = svc.base_price_paise
+    let sac = svc.sac_code
+    let taxRateBp = svc.rate_bp
+    let purpose = svc.default_purpose
     if (svc.is_other) {
       if (!rules.otherAllowed) throw new AppError('FORBIDDEN', 'Only an administrator can add an “Other” service')
       name = text(l.name, `${label}: name of the service`, { max: 80 })
       unitPricePaise = int(l.pricePaise, `${label}: price in paise`, 0, 100_000_000)
+      sac = hsnCode(l.hsn, `${label}: HSN/SAC number`)
+      taxRateBp = gstRate(l.taxRateBp ?? 0, `${label}: GST`)
+      purpose = taxRateBp > 0 ? 'cosmetic' : 'therapeutic'
     }
 
     let discount: Discount | null = null
@@ -258,7 +277,7 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
 
     let amounts
     try {
-      amounts = computeLine({ unitPricePaise, qty, discount, taxRateBp: svc.rate_bp })
+      amounts = computeLine({ unitPricePaise, qty, discount, taxRateBp })
     } catch (error) {
       if (error instanceof BillingError) throw new AppError('INVALID', `${label} (${name}): ${error.message}`)
       throw error
@@ -269,7 +288,7 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
         `${name}: discount of ${formatRupees(amounts.discountPaise)} is more than the ${rules.maxDiscountBp / 100}% reception can give. Ask the administrator.`
       )
     }
-    return { serviceId: svc.id, name, category: svc.category, purpose: svc.default_purpose, sac: svc.sac_code, qty, unitPricePaise, discount, taxRateBp: svc.rate_bp }
+    return { serviceId: svc.id, name, category: svc.category, purpose, sac, qty, unitPricePaise, discount, taxRateBp }
   })
 }
 
