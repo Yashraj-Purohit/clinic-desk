@@ -6,12 +6,13 @@ directories:
   buildResources: build
   output: dist
 files:
-  - out/**/*
+  - out/{main,preload,renderer}/**/* # the rest of out/ is test pictures and logs
   - package.json
   - "!**/*.map"
   # SQLite engine: keep only the ready-made binaries, not its C sources.
   - "!**/better-sqlite3-multiple-ciphers/{deps,src,build}/**"
   - "!**/better-sqlite3-multiple-ciphers/prebuilds/{linux,linuxmusl}-*"
+  # Keep every rule in this one list: a `win.files` list with only exclusions packs the whole project.
 # The encrypted SQLite engine is a native module; it must live outside the app archive.
 asarUnpack:
   - "**/*.node"
@@ -22,8 +23,6 @@ win:
     - target: nsis
       arch: [x64]
   artifactName: Clinic-Desk-Setup-${version}.${ext}
-  files:
-    - "!**/better-sqlite3-multiple-ciphers/prebuilds/{darwin-*,win32-arm64.node}"
 
 nsis:
   oneClick: true

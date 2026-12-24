@@ -3,7 +3,7 @@ import log from 'electron-log/main'
 import { writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { openClinicDatabase } from './database'
+import { isTestCopy, openClinicDatabase } from './database'
 import { registerIpc } from './ipc'
 import { Session } from './session'
 import { startAutoUpdates } from './updater'
@@ -118,6 +118,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc({ db, session: new Session(20 * 60 * 1000), recoveryKey: key, isAppUrl })
     createWindow()
 
+    if (isTestCopy) return // no updates and no opening with Windows on a tester's own PC
     if (app.isPackaged && process.platform === 'win32') {
       app.setLoginItemSettings({ openAtLogin: true })
     }

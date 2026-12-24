@@ -1,5 +1,5 @@
 import { app, safeStorage } from 'electron'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, renameSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { openDatabase, type Database } from './db/open'
 import { migrate } from './db/migrate'
@@ -14,6 +14,10 @@ export class MissingKeyError extends Error {
   }
 }
 
+/** Only the test copy (electron-builder.test.yml) ships a sample database. */
+const sampleFile = join(process.resourcesPath, 'sample.db')
+export const isTestCopy = app.isPackaged && existsSync(sampleFile)
+
 export interface OpenedDatabase {
   db: Database
   file: string
@@ -24,6 +28,7 @@ export interface OpenedDatabase {
 /**
  * Development: the synthetic database in dev-data/ with the public dev key. Set CLINIC_DEV_DB
  * (e.g. dev-data/fresh.db) to try first-run setup on an empty file.
+ * Test copy: starts from the invented patients it ships with.
  * Packaged app: %APPDATA%/Clinic Desk/data/clinic.db, with its key kept by Windows.
  */
 export function openClinicDatabase(): OpenedDatabase {
@@ -42,6 +47,18 @@ export function openClinicDatabase(): OpenedDatabase {
 
   const dataDir = join(app.getPath('userData'), 'data')
   const file = join(dataDir, 'clinic.db')
+  if (isTestCopy) {
+    if (!existsSync(file)) {
+      mkdirSync(dataDir, { recursive: true })
+      copyFileSync(sampleFile, `${file}.new`)
+      renameSync(`${file}.new`, file) // a copy cut short is never mistaken for the database
+    }
+    const db = openDatabase(file, DEV_DB_KEY)
+    migrate(db)
+    ensureOtherServices(db)
+    addClinicList(db)
+    return { db, file, key: DEV_DB_KEY }
+  }
   const keyFile = join(dataDir, 'key.bin')
   let key = loadProtectedKey(keyFile, safeStorage)
   if (!key) {

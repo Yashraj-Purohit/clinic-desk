@@ -18,6 +18,7 @@
     "seed": "tsx --tsconfig tsconfig.node.json scripts/seed.ts",
     "dist:dir": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:test": "npm run build && npm run seed -- --file=dev-data/sample.db --future=45 && electron-builder --win --x64 --config electron-builder.test.yml --publish never",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "smoke": "electron-vite build && electron . --smoke-test=out/smoke.png",
     "e2e": "electron-vite build && tsx scripts/e2e.ts"

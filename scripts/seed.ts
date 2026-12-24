@@ -4,9 +4,10 @@
  *
  *   npm run seed            # recreate dev-data/clinic-dev.db
  *   npm run seed -- --days=20
+ *   npm run seed -- --file=dev-data/sample.db --future=45   # for the test copy
  */
 import { existsSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { Faker, en_IN, en } from '@faker-js/faker'
 import { openDatabase } from '../src/main/db/open'
 import { migrate } from '../src/main/db/migrate'
@@ -24,11 +25,11 @@ faker.seed(2026)
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')))
 const PAST_DAYS = Number(args.days ?? 45)
-const FUTURE_DAYS = 10
+const FUTURE_DAYS = Number(args.future ?? 10)
 const PATIENTS = Number(args.patients ?? 400)
 
-const file = resolve(DEV_DB_RELATIVE_PATH)
-if (!file.includes('dev-data')) throw new Error('Refusing to seed anything outside dev-data/')
+const file = resolve(args.file ?? DEV_DB_RELATIVE_PATH)
+if (!file.startsWith(resolve('dev-data') + sep)) throw new Error('Refusing to seed anything outside dev-data/')
 for (const suffix of ['', '-wal', '-shm']) if (existsSync(file + suffix)) rmSync(file + suffix)
 
 const db = openDatabase(file, DEV_DB_KEY)

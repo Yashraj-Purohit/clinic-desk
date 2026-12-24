@@ -1,0 +1,18 @@
+# "Clinic Desk Test": a copy to send out for trying, filled with invented patients.
+# Installs beside the real app with its own name and data, and never updates itself.
+#   npm run dist:test
+extends: ./electron-builder.yml
+appId: in.clinicdesk.test
+productName: Clinic Desk Test
+extraMetadata:
+  productName: Clinic Desk Test
+directories:
+  output: dist/test
+extraResources:
+  - from: dev-data/sample.db
+    to: sample.db
+win:
+  artifactName: Clinic-Desk-Test-Setup-${version}.${ext}
+nsis:
+  shortcutName: Clinic Desk Test
+publish: null
