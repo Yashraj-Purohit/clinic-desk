@@ -12,7 +12,6 @@ import {
   IconReceipt,
   IconReportMoney,
   IconSettings,
-  IconStethoscope,
   IconSun,
   IconUserCog,
   IconUsers
@@ -20,6 +19,7 @@ import {
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Role } from '@shared/auth'
 import { useAuth } from './auth'
+import logo from './assets/logo.png'
 import { LIME, LIME_SOFT, PAGE_BG } from './theme'
 import { Today } from './pages/Today'
 import { Patients } from './pages/Patients'
@@ -80,7 +80,8 @@ function TopTab({ label, active, onClick }: { label: string; active: boolean; on
     <UnstyledButton
       onClick={onClick}
       h="100%"
-      px="md"
+      px={{ base: 'xs', lg: 'md' }}
+      className="nowrap"
       fw={active ? 700 : 500}
       c={active ? 'leaf.8' : 'gray.8'}
       aria-current={active ? 'page' : undefined}
@@ -110,25 +111,21 @@ export function App() {
       active={isActive(path)}
       variant="filled"
       onClick={() => navigate(path)}
-      py={10}
+      py={12}
+      mb={6}
       fw={500}
       style={{ borderRadius: 8 }}
     />
   )
 
   return (
-    <AppShell header={{ height: 60 }} navbar={left ? { width: 232, breakpoint: 0 } : undefined} padding="xl">
+    <AppShell header={{ height: 66 }} navbar={left ? { width: { base: 190, lg: 232 }, breakpoint: 0 } : undefined} padding={{ base: 'md', lg: 'xl' }}>
       <AppShell.Header px="lg" className="no-print" bg={LIME}>
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group h="100%" gap="lg" wrap="nowrap">
-            <Group gap={8} wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
-              <Avatar color="orange.6" variant="filled" radius="md" size={32}>
-                <IconStethoscope size={20} />
-              </Avatar>
-              <Text fw={800} fz="lg" c="leaf.8">
-                Clinic Desk
-              </Text>
-            </Group>
+            <UnstyledButton onClick={() => navigate('/')} bg="white" px={10} py={4} style={{ flexShrink: 0, borderRadius: 8 }}>
+              <img src={logo} alt="Nirmala’s Skin & Heart Clinic" height={46} style={{ display: 'block' }} />
+            </UnstyledButton>
             {!left && (
               <Box component="nav" aria-label="Main" h="100%">
                 <Group h="100%" gap={0} wrap="nowrap">
@@ -140,7 +137,7 @@ export function App() {
                       <Menu.Target>
                         <UnstyledButton
                           h="100%"
-                          px="md"
+                          px={{ base: 'xs', lg: 'md' }}
                           fw={ADMIN.some((a) => isActive(a.path)) ? 700 : 500}
                           c={ADMIN.some((a) => isActive(a.path)) ? 'leaf.8' : 'gray.8'}
                           style={{
@@ -167,23 +164,23 @@ export function App() {
             )}
           </Group>
 
-          <Group gap="md" wrap="nowrap">
+          <Group gap="md" wrap="nowrap" justify="flex-end" style={{ flex: 1, minWidth: 0 }}>
             <HeaderSearch />
             <Menu position="bottom-end" width={240}>
               <Menu.Target>
-                <UnstyledButton aria-label="Account menu">
+                <UnstyledButton aria-label="Account menu" title={user.fullName} style={{ flexShrink: 0 }}>
                   <Group gap="xs" wrap="nowrap">
                     <Avatar size={34} color="leaf" variant="filled" radius="xl">
                       {initials(user.fullName)}
                     </Avatar>
-                    <div>
-                      <Text size="sm" fw={600} lh={1.2}>
+                    <Box maw={180} visibleFrom={left ? undefined : 'lg'}>
+                      <Text size="sm" fw={600} lh={1.2} truncate>
                         {user.fullName}
                       </Text>
                       <Text size="xs" c="gray.8" lh={1.2}>
                         {ROLE_LABEL[user.role]}
                       </Text>
-                    </div>
+                    </Box>
                     <IconChevronDown size={16} />
                   </Group>
                 </UnstyledButton>

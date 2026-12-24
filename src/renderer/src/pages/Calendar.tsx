@@ -40,18 +40,25 @@ export function Calendar() {
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    setDays(null)
+    setError(null)
     const req = view === 'week' ? call('appointments:week', weekStart(date)) : call('appointments:day', date).then((d) => [d])
-    req.then((d) => live && setDays(d), (e) => live && setError(errorMessage(e)))
+    req.then((d) => live && setDays(d), (e) => {
+      if (!live) return
+      setDays(null)
+      setError(errorMessage(e))
+    })
     return () => {
       live = false
     }
   }, [date, view])
 
+  // Until the new dates arrive, the old ones stay on screen, faded, so the page doesn't jump.
+  const current = view === 'week' ? days?.length === 7 && days[0].date === weekStart(date) : days?.length === 1 && days[0].date === date
+
   const title = view === 'day' ? longDate(date) : `Week of ${longDate(weekStart(date))}`
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader
         title="Appointments"
         subtitle={title}
@@ -89,7 +96,13 @@ export function Calendar() {
       </Card>
 
       {error && <Alert color="red">{error}</Alert>}
-      {!days ? <Loader /> : view === 'day' ? <DayList day={days[0]} /> : <Week days={days} today={today} onPickDay={(d) => go({ date: d, view: 'day' })} />}
+      {days ? (
+        <div className={current ? undefined : 'stale'} aria-busy={!current}>
+          {days.length === 1 ? <DayList day={days[0]} /> : <Week days={days} today={today} onPickDay={(d) => go({ date: d, view: 'day' })} />}
+        </div>
+      ) : (
+        !error && <Loader />
+      )}
     </Stack>
   )
 }
@@ -116,21 +129,23 @@ function DayList({ day }: { day: DaySchedule }) {
           </Text>
         )}
       </Group>
-      <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="lg">
+      <Table highlightOnHover layout="fixed">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th w={110}>Time</Table.Th>
+            <Table.Th w={125}>Time</Table.Th>
             <Table.Th>Patient</Table.Th>
             <Table.Th>Services</Table.Th>
-            <Table.Th>Status</Table.Th>
-            <Table.Th ta="right">Amount</Table.Th>
+            <Table.Th w={135}>Status</Table.Th>
+            <Table.Th w={140} ta="right">Amount</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {day.appointments.map((a) => (
             <Table.Tr key={a.id} style={{ cursor: 'pointer', opacity: faded(a) ? 0.55 : 1 }} onClick={() => navigate(`/appointments/${a.id}`)}>
               <Table.Td>
-                <Text fw={700}>{formatTime(a.startsAt)}</Text>
+                <Text fw={700} className="nowrap">
+                  {formatTime(a.startsAt)}
+                </Text>
                 <Text size="xs" c="dimmed">
                   {a.durationMin} min
                 </Text>
@@ -142,9 +157,11 @@ function DayList({ day }: { day: DaySchedule }) {
                 </Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm">{a.services}</Text>
+                <Text size="sm" lineClamp={3} title={a.services}>
+                  {a.services}
+                </Text>
                 {a.remarks && (
-                  <Text size="xs" c="dimmed">
+                  <Text size="xs" c="dimmed" lineClamp={2} title={a.remarks}>
                     {a.remarks}
                   </Text>
                 )}
@@ -172,14 +189,16 @@ function Week({ days, today, onPickDay }: { days: DaySchedule[]; today: string; 
         return (
           <Card key={d.date} padding="xs" style={{ borderColor: isToday ? 'var(--mantine-color-leaf-5)' : undefined, minHeight: 360 }}>
             <UnstyledButton onClick={() => onPickDay(d.date)} mb="xs" w="100%" aria-label={`Open ${longDate(d.date)}`}>
-              <Group justify="space-between" wrap="nowrap">
+              <Group justify="space-between" wrap="nowrap" gap={4}>
                 <div>
                   <Text size="xs" c={isToday ? 'leaf.7' : 'dimmed'} fw={700} tt="uppercase">
                     {weekday}
                   </Text>
-                  <Text fw={700}>{day}</Text>
+                  <Text fw={700} className="nowrap">
+                    {day}
+                  </Text>
                 </div>
-                <Badge variant="light" color={active.length ? 'leaf' : 'gray'}>
+                <Badge size="sm" px={5} variant="light" color={active.length ? 'leaf' : 'gray'}>
                   {active.length}
                 </Badge>
               </Group>
@@ -201,7 +220,7 @@ function Week({ days, today, onPickDay }: { days: DaySchedule[]; today: string; 
                   <Text size="xs" fw={700}>
                     {formatTime(a.startsAt)}
                   </Text>
-                  <Text size="xs" truncate>
+                  <Text size="xs" truncate title={a.patient.fullName}>
                     {a.patient.fullName}
                   </Text>
                 </UnstyledButton>

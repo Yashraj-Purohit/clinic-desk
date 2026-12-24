@@ -45,6 +45,7 @@ export function HeaderSearch() {
           ref={input}
           size="sm"
           w={320}
+          miw={0}
           radius="xl"
           leftSection={<IconSearch size={16} />}
           rightSection={

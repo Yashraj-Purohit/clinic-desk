@@ -47,6 +47,14 @@ it('separates booked, completed, billed and received', () => {
   expect(s.afterDiscountPaise + s.taxPaise + s.roundOffPaise).toBe(s.totalPaise)
 })
 
+it('includes a visit that is billed but not yet completed', () => {
+  issueInvoice(t.db, desk, visit(1, '11:00', D1, false), { amountPaise: 370000, method: 'upi' }, D1)
+  const r = closingReport(t.db, '2026-12-21', '2026-12-21', D1)
+  expect(r.counts).toMatchObject({ checked_in: 1, completed: 0 })
+  expect(r.totals).toMatchObject({ patients: 1, consultations: 1, procedures: 2, billedPaise: 370000, receivedPaise: 370000, unbilledVisits: 0 })
+  expect(r.moneyNetPaise).toBe(r.totals.receivedPaise)
+})
+
 it('counts money on the day it changes hands, whichever visit it is for', () => {
   const invoice = issueInvoice(t.db, desk, visit(1, '11:00'), { amountPaise: 200000, method: 'cash' }, D1)
   addPayment(t.db, desk, invoice.id, { amountPaise: 170000, method: 'upi' }, D2)

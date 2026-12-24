@@ -13,7 +13,7 @@ function reportDate(value: unknown): string {
   return value
 }
 
-/** Visits completed on these IST dates, what was billed for them, and the money that came in on these dates. */
+/** Visits completed (or already billed) on these IST dates, what was billed for them, and the money that came in on these dates. */
 export function closingReport(db: Database, fromInput: unknown, toInput: unknown, now = new Date()): ClosingReport {
   const from = reportDate(fromInput)
   const to = reportDate(toInput)
@@ -27,7 +27,7 @@ export function closingReport(db: Database, fromInput: unknown, toInput: unknown
   const paidOn = db.prepare('SELECT method, sum(amount_paise) AS net FROM payments WHERE invoice_id = ? GROUP BY method ORDER BY min(id)')
   let roundOffPaise = 0
   const rows = appointments
-    .filter((a) => a.status === 'completed')
+    .filter((a) => a.status === 'completed' || a.billed)
     .map((a): ClosingRow => {
       const invoice = invoiceOf.get(a.id) as { id: number; invoice_no: string; total_paise: number; round_off_paise: number } | undefined
       if (!invoice) return { ...a, invoiceId: null, invoiceNo: null, receivedPaise: 0, outstandingPaise: 0, methods: [] }
@@ -48,7 +48,7 @@ export function closingReport(db: Database, fromInput: unknown, toInput: unknown
   const done = db
     .prepare(
       `SELECT coalesce(sum(CASE i.category WHEN 'consultation' THEN i.qty END), 0) AS consultations, coalesce(sum(CASE i.category WHEN 'procedure' THEN i.qty END), 0) AS procedures
-         FROM appointment_items i JOIN appointments a ON a.id = i.appointment_id WHERE a.status = 'completed' AND a.starts_at >= ? AND a.starts_at < ?`
+         FROM appointment_items i JOIN appointments a ON a.id = i.appointment_id WHERE (a.status = 'completed' OR i.invoice_id IS NOT NULL) AND a.starts_at >= ? AND a.starts_at < ?`
     )
     .get(start, end) as { consultations: number; procedures: number }
   const received = db

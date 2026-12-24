@@ -70,14 +70,16 @@ export function AppointmentDetail() {
 
   if (!appt) return error ? <Alert color="red">{error}</Alert> : <Loader />
 
-  const actions = allowedActions(appt.status)
-  const billed = appt.lines.some((l) => l.billed)
+  const { billed } = appt
+  // Once billed, the check-in and the visit stand until the bill is cancelled.
+  const actions = allowedActions(appt.status).filter((a) => !billed || a === 'complete')
+  const canBill = appt.status === 'completed' || appt.status === 'checked_in' || (appt.status === 'booked' && istDate(new Date(appt.startsAt)) <= istDate(new Date()))
   const editable = !billed && (appt.status === 'booked' || appt.status === 'checked_in' || appt.status === 'completed')
   const p = appt.patient
   const tax = appt.lines.reduce((s, l) => s + l.taxPaise, 0)
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader crumbs={[{ label: 'Appointments', to: `/calendar?date=${istDate(new Date(appt.startsAt))}` }, { label: appt.refNo }]} title={`Appointment ${appt.refNo}`} />
 
       {notice && (
@@ -92,7 +94,7 @@ export function AppointmentDetail() {
       )}
 
       <Card>
-        <Group justify="space-between" align="flex-start">
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Group gap="md" wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => navigate(`/patients/${p.id}`)}>
             <Avatar size={56} radius="xl" color="leaf">
               {initials(p.fullName)}
@@ -224,7 +226,7 @@ export function AppointmentDetail() {
             </Table.Tr>
           </Table.Tfoot>
         </Table>
-        {appt.status === 'completed' && (
+        {(canBill || appt.invoiceId) && (
           <Group justify="flex-end" mt="md">
             {appt.invoiceId ? (
               <Button leftSection={<IconReceipt size={18} />} onClick={() => navigate(`/billing/${appt.invoiceId}`)}>

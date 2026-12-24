@@ -21,6 +21,8 @@ function isAppUrl(url: string): boolean {
   return url.startsWith(pathToFileURL(rendererDir + sep).href)
 }
 
+if (!app.isPackaged && process.env.CLINIC_BACKGROUND && process.platform === 'darwin') app.setActivationPolicy('accessory')
+
 let mainWindow: BrowserWindow | null = null
 let db: Database | null = null
 
@@ -44,6 +46,8 @@ function createWindow(): void {
     }
   })
   mainWindow.once('ready-to-show', () => {
+    // The automated checks open behind other windows, so keys typed elsewhere can't land in them.
+    if (!app.isPackaged && process.env.CLINIC_BACKGROUND) return mainWindow?.showInactive()
     mainWindow?.maximize()
     mainWindow?.show()
   })

@@ -1,3 +1,47 @@
+/* Mantine's own greys are too faint to read comfortably at the desk. */
+html:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: #565e57;
+  --mantine-color-placeholder: #6b736c;
+}
+
+html {
+  overflow-y: scroll;
+}
+body {
+  overflow-wrap: break-word;
+}
+
+/* Lists get generous side spacing, less of it in a small window. */
+@media screen and (max-width: 1199px) {
+  .mantine-Table-th,
+  .mantine-Table-td {
+    padding-inline: 10px;
+  }
+}
+@media screen {
+  .report .mantine-Table-td,
+  .report .mantine-Table-th {
+    padding-block: 12px;
+  }
+}
+
+/* Tables wider than a small window scroll sideways, with the buttons kept in view. */
+.sticky-actions tr > :last-child {
+  position: sticky;
+  right: 0;
+  background: var(--mantine-color-body);
+}
+
+.fact svg {
+  flex-shrink: 0;
+}
+
+/* The last answer, while the next one is on its way. */
+.stale {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 .print-only {
   display: none;
 }
@@ -126,6 +170,10 @@
   .report tr,
   .report .keep-together {
     break-inside: avoid;
+  }
+  .report .mantine-ScrollArea-root,
+  .report .mantine-ScrollArea-viewport {
+    overflow: visible !important;
   }
   .report .mantine-Card-root {
     overflow: visible !important;

@@ -22,7 +22,7 @@ export function Services() {
   const shown = services.filter((s) => s.name.toLowerCase().includes(q) || s.hsn?.startsWith(q))
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader
         crumbs={[{ label: 'Admin' }, { label: 'Services & prices' }]}
         title="Services & prices"
@@ -58,8 +58,8 @@ export function Services() {
                 </Table.Td>
                 <Table.Td>{s.category === 'consultation' ? 'Consultation' : 'Procedure'}</Table.Td>
                 <Table.Td>{s.hsn ?? '—'}</Table.Td>
-                <Table.Td ta="right">{needsGst(s) ? 'Not set' : s.taxRateBp ? `${s.taxRateBp / 100}%` : 'None'}</Table.Td>
-                <Table.Td ta="right">{needsPrice(s) ? 'Not set' : formatRupees(s.pricePaise)}</Table.Td>
+                <Table.Td ta="right" className="nowrap">{needsGst(s) ? 'Not set' : s.taxRateBp ? `${s.taxRateBp / 100}%` : 'None'}</Table.Td>
+                <Table.Td ta="right" className="nowrap">{needsPrice(s) ? 'Not set' : formatRupees(s.pricePaise)}</Table.Td>
                 <Table.Td ta="right">
                   <Button size="xs" variant="default" onClick={() => setEditing(s)}>
                     Edit

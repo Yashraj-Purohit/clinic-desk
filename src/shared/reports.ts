@@ -1,7 +1,7 @@
 import type { AppointmentStatus, DayAppointment } from './appointments'
 import type { PaymentMethod } from './billing'
 
-/** One completed visit. Before billing the total is the visit's own; after, the invoice's (rounded to the rupee). */
+/** One visit that is completed, or billed and still in the clinic. Before billing the total is the visit's own; after, the invoice's (rounded to the rupee). */
 export interface ClosingRow extends DayAppointment {
   invoiceId: number | null
   invoiceNo: string | null

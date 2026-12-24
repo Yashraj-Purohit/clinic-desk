@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Badge, Box, Button, Card, Group, Loader, SimpleGrid, Table, Tabs, Text } from '@mantine/core'
+import { Alert, Badge, Box, Button, Card, Group, Loader, Table, Tabs, Text } from '@mantine/core'
 import { useInterval } from '@mantine/hooks'
-import { IconAlertTriangle, IconCalendarPlus, IconCircleCheck, IconDoorEnter, IconRefresh, IconShieldLock, IconUserPlus } from '@tabler/icons-react'
+import { IconAlertTriangle, IconCalendarPlus, IconShieldLock, IconUserPlus } from '@tabler/icons-react'
 import { useNavigate } from 'react-router-dom'
 import type { AppointmentStatus, DayAppointment, DaySchedule } from '@shared/appointments'
 import type { SystemStatus } from '@shared/ipc'
 import { call, errorMessage } from '../api'
-import { formatRupees, GENDER_LABEL } from '../format'
-import { PageHeader, StatCard, StatusBadge } from '../components/ui'
+import { formatRupees, formatTime, GENDER_LABEL, longDate } from '../format'
+import { BillDialog } from '../components/BillDialog'
+import { PageHeader, StatusBadge } from '../components/ui'
 
 type Filter = 'all' | 'waiting' | 'in_clinic' | 'done' | 'missed'
 
@@ -19,19 +20,8 @@ const FILTERS: Array<{ value: Filter; label: string; statuses: AppointmentStatus
   { value: 'missed', label: 'Cancelled / no-show', statuses: ['cancelled', 'no_show'] }
 ]
 
-function time(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
-}
-
-function longDate(isoDate: string): string {
-  return new Date(`${isoDate}T12:00:00+05:30`).toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata'
-  })
-}
+/** A patient this long past their time and not checked in is shown as late. */
+const LATE_MINUTES = 15
 
 /**
  * The front desk's home: today's appointments in time order, grouped by where each patient is
@@ -45,6 +35,7 @@ export function Today() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [now, setNow] = useState(() => new Date())
+  const [billing, setBilling] = useState<DayAppointment | null>(null)
 
   const load = useCallback(() => {
     setNow(new Date())
@@ -80,7 +71,8 @@ export function Today() {
   }, [day, filter])
 
   // The next patient due: first booked appointment from now on (highlighted like Ottehr's "ready" rows).
-  const nextId = useMemo(() => day?.appointments.find((a) => a.status === 'booked' && new Date(a.startsAt) >= new Date(now.getTime() - 15 * 60000))?.id, [day, now])
+  const isLate = (a: DayAppointment) => a.status === 'booked' && new Date(a.startsAt).getTime() < now.getTime() - LATE_MINUTES * 60000
+  const nextId = day?.appointments.find((a) => a.status === 'booked' && !isLate(a))?.id
 
   if (error) {
     return (
@@ -92,11 +84,10 @@ export function Today() {
   if (!day || !status) return <Loader />
 
   const c = day.counts
-  const expected = c.booked + c.checked_in + c.completed
   const countFor = (f: (typeof FILTERS)[number]) => f.statuses.reduce((n, s) => n + c[s], 0)
 
   return (
-    <Box style={{ display: 'flex', flexDirection: 'column', gap: 'var(--mantine-spacing-lg)' }}>
+    <Box style={{ display: 'flex', flexDirection: 'column', gap: 'var(--mantine-spacing-xl)' }}>
       <PageHeader
         title="Today"
         subtitle={
@@ -113,9 +104,6 @@ export function Today() {
         }
         actions={
           <>
-            <Button variant="default" leftSection={<IconRefresh size={18} />} onClick={load}>
-              Refresh
-            </Button>
             <Button variant="default" leftSection={<IconUserPlus size={18} />} onClick={() => navigate('/patients?new=1')}>
               New patient
             </Button>
@@ -126,20 +114,13 @@ export function Today() {
         }
       />
 
-      <SimpleGrid cols={4}>
-        <StatCard label="Expected today" value={expected} hint={`${c.cancelled} cancelled · ${c.no_show} no-show`} />
-        <StatCard label="Yet to arrive" value={c.booked} color="blue.7" />
-        <StatCard label="In clinic now" value={c.checked_in} color="orange.8" />
-        <StatCard label="Completed" value={c.completed} color="leaf.8" />
-      </SimpleGrid>
-
       {actionError && (
         <Alert color="red" icon={<IconAlertTriangle size={18} />} withCloseButton onClose={() => setActionError(null)}>
           {actionError}
         </Alert>
       )}
       <Card padding={0}>
-        <Tabs value={filter} onChange={(v) => setFilter((v as Filter) ?? 'all')} px="md" pt="xs">
+        <Tabs value={filter} onChange={(v) => setFilter((v as Filter) ?? 'all')} px="lg" pt="md">
           <Tabs.List>
             {FILTERS.map((f) => (
               <Tabs.Tab key={f.value} value={f.value} fw={600} rightSection={<Badge variant="light" color="gray" size="sm" circle={false}>{countFor(f)}</Badge>}>
@@ -153,27 +134,35 @@ export function Today() {
             Nobody in this list.
           </Text>
         ) : (
-          <Table highlightOnHover fz="md">
+          <Table highlightOnHover fz="md" layout="fixed">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th w={110}>Time</Table.Th>
-                <Table.Th>Patient</Table.Th>
+                <Table.Th w={{ base: 95, lg: 118 }}>Time</Table.Th>
+                <Table.Th w={{ base: 'auto', lg: 250 }}>Patient</Table.Th>
                 <Table.Th>Services</Table.Th>
-                <Table.Th w={150}>Status</Table.Th>
-                <Table.Th w={120} ta="right">
+                <Table.Th w={{ base: 125, lg: 142 }}>Status</Table.Th>
+                <Table.Th w={{ base: 125, lg: 130 }} ta="right">
                   Amount
                 </Table.Th>
-                <Table.Th w={150} />
+                <Table.Th w={{ base: 165, lg: 225 }} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {rows.map((a) => (
-                <Row key={a.id} a={a} next={a.id === nextId} onOpen={() => navigate(`/appointments/${a.id}`)} onAction={(action) => quick(a.id, action)} />
+                <Row
+                  key={a.id}
+                  a={a}
+                  note={a.id === nextId ? 'next' : isLate(a) ? 'late' : null}
+                  onOpen={() => navigate(`/appointments/${a.id}`)}
+                  onAction={(action) => (action === 'bill' ? setBilling(a) : void quick(a.id, action))}
+                />
               ))}
             </Table.Tbody>
           </Table>
         )}
       </Card>
+
+      {billing && <BillDialog visit={billing} onClose={() => setBilling(null)} />}
 
       <Group gap={6} c="dimmed">
         <IconShieldLock size={14} />
@@ -185,7 +174,15 @@ export function Today() {
   )
 }
 
-function Row({ a, next, onOpen, onAction }: { a: DayAppointment; next: boolean; onOpen(): void; onAction(action: 'check_in' | 'complete'): void }) {
+interface RowProps {
+  a: DayAppointment
+  note: 'next' | 'late' | null
+  onOpen(): void
+  onAction(action: 'check_in' | 'complete' | 'bill'): void
+}
+
+function Row({ a, note, onOpen, onAction }: RowProps) {
+  const next = note === 'next'
   const muted = a.status === 'cancelled' || a.status === 'no_show'
   return (
     <Table.Tr
@@ -198,23 +195,25 @@ function Row({ a, next, onOpen, onAction }: { a: DayAppointment; next: boolean; 
       }}
     >
       <Table.Td>
-        <Text fw={700}>{time(a.startsAt)}</Text>
-        {next && (
-          <Text size="xs" c="leaf.8" fw={600}>
-            Next
+        <Text fw={700} className="nowrap">{formatTime(a.startsAt)}</Text>
+        {note && (
+          <Text size="xs" c={next ? 'leaf.8' : 'orange.8'} fw={600}>
+            {next ? 'Next' : 'Late'}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
         <Text fw={600}>{a.patient.fullName}</Text>
-        <Text size="sm" c="dimmed">
+        <Text size="sm" c="dimmed" mt={2}>
           {a.patient.patientCode} · {a.patient.age ?? '—'} yrs · {GENDER_LABEL[a.patient.gender]}
         </Text>
       </Table.Td>
       <Table.Td>
-        <Text size="sm">{a.services || '—'}</Text>
+        <Text size="sm" lineClamp={3} title={a.services}>
+          {a.services || '—'}
+        </Text>
         {a.remarks && (
-          <Text size="xs" c="dimmed">
+          <Text size="xs" c="dimmed" lineClamp={2} title={a.remarks}>
             {a.remarks}
           </Text>
         )}
@@ -224,16 +223,29 @@ function Row({ a, next, onOpen, onAction }: { a: DayAppointment; next: boolean; 
       </Table.Td>
       <Table.Td ta="right">{formatRupees(a.totalPaise)}</Table.Td>
       <Table.Td ta="right" onClick={(e) => e.stopPropagation()}>
-        {a.status === 'booked' && (
-          <Button size="xs" variant="light" leftSection={<IconDoorEnter size={14} />} onClick={() => onAction('check_in')}>
-            Check in
-          </Button>
-        )}
-        {a.status === 'checked_in' && (
-          <Button size="xs" leftSection={<IconCircleCheck size={14} />} onClick={() => onAction('complete')}>
-            Completed
-          </Button>
-        )}
+        <Group gap={6} justify="flex-end">
+          {a.status === 'booked' && (
+            <Button size="xs" variant="light" onClick={() => onAction('check_in')}>
+              Check in
+            </Button>
+          )}
+          {a.status === 'checked_in' && (
+            <Button size="xs" onClick={() => onAction('complete')}>
+              Mark completed
+            </Button>
+          )}
+          {a.billed ? (
+            <Text size="sm" c="dimmed">
+              Billed
+            </Text>
+          ) : (
+            !muted && (
+              <Button size="xs" variant={a.status === 'completed' ? 'filled' : 'subtle'} onClick={() => onAction('bill')}>
+                Bill
+              </Button>
+            )
+          )}
+        </Group>
       </Table.Td>
     </Table.Tr>
   )

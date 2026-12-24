@@ -24,6 +24,8 @@ export interface DayAppointment {
   taxablePaise: number
   taxPaise: number
   totalPaise: number
+  /** Has an invoice that isn't cancelled. */
+  billed: boolean
 }
 
 export interface DaySchedule {

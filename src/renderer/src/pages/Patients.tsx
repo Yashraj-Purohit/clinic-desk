@@ -43,7 +43,7 @@ export function Patients() {
   const looksLikeName = /[a-z]/i.test(query) && !/\d/.test(query)
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader
         title="Patients"
         subtitle="Search by name, mobile number or patient ID"
@@ -76,13 +76,13 @@ export function Patients() {
         )}
 
         {results.length > 0 && (
-          <Table highlightOnHover fz="md">
+          <Table highlightOnHover fz="md" layout="fixed">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Patient</Table.Th>
-                <Table.Th>Age</Table.Th>
-                <Table.Th>Mobile</Table.Th>
-                <Table.Th>Last visit</Table.Th>
+                <Table.Th w={150}>Age</Table.Th>
+                <Table.Th w={150}>Mobile</Table.Th>
+                <Table.Th w={150}>Last visit</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>

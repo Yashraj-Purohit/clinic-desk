@@ -37,13 +37,17 @@ export function PageHeader({
         )
       )}
       <Group justify="space-between" align="flex-end" wrap="nowrap">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <Title order={1} fz={28}>
             {title}
           </Title>
-          {subtitle && <Text c="dimmed">{subtitle}</Text>}
+          {subtitle && <Text c="dimmed" mt={4}>{subtitle}</Text>}
         </div>
-        {actions && <Group gap="sm">{actions}</Group>}
+        {actions && (
+          <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
+            {actions}
+          </Group>
+        )}
       </Group>
     </div>
   )
@@ -65,7 +69,7 @@ export function StatCard({ label, value, hint, color }: { label: string; value: 
       <Text size="sm" c="dimmed" fw={500}>
         {label}
       </Text>
-      <Text fz={30} fw={800} lh={1.15} c={color}>
+      <Text fz="clamp(18px, 2.2vw, 30px)" fw={800} lh={1.15} c={color}>
         {value}
       </Text>
       {hint && (
@@ -81,9 +85,9 @@ export function initials(name: string): string {
   return name
     .replace(/^(dr|mr|mrs|ms|miss|smt|shri|sri)\.?\s+/i, '')
     .split(/\s+/)
+    .map((w) => w.match(/\p{L}/u)?.[0].toUpperCase())
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
     .join('')
 }
 

@@ -11,9 +11,9 @@ import { initials, PageHeader, StatCard, StatusBadge } from '../components/ui'
 /** One fact with a small icon in front (pattern from Medplum's patient summary). */
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <Group gap={6} wrap="nowrap" c="gray.7">
+    <Group gap={6} wrap="nowrap" c="gray.7" className="fact">
       {icon}
-      <Text size="sm" c="dark">
+      <Text size="sm" c="dark" miw={0}>
         {children}
       </Text>
     </Group>
@@ -42,7 +42,7 @@ export function PatientDetail() {
   const totalPaise = completed.reduce((sum, v) => sum + v.totalPaise, 0)
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader title={null} crumbs={[{ label: 'Patients', to: '/patients' }, { label: patient.patientCode }]} />
 
       {/* Header card (Medplum's patient summary + Ottehr's patient record) */}
@@ -52,7 +52,7 @@ export function PatientDetail() {
             <Avatar color="leaf" radius="xl" size={72} fz={26}>
               {initials(patient.fullName)}
             </Avatar>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <Group gap="sm" align="center">
                 <Title order={2}>{patient.fullName}</Title>
                 <Badge variant="light" color="gray" size="lg">
@@ -62,7 +62,7 @@ export function PatientDetail() {
               <Text size="sm" c="dimmed" mb="sm">
                 Patient since {formatDate(patient.registeredAt)}
               </Text>
-              <Group gap="xl">
+              <Group gap="xs" style={{ columnGap: 32 }}>
                 <Fact icon={<IconCake size={16} />}>
                   {patient.dob ? `${formatDate(patient.dob)} (${patient.age} yrs)` : `${patient.age ?? '—'} yrs (age only)`}
                 </Fact>
@@ -73,7 +73,7 @@ export function PatientDetail() {
               </Group>
             </div>
           </Group>
-          <Group gap="sm" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
             <Button variant="default" leftSection={<IconPencil size={18} />} onClick={() => setEditing(true)}>
               Edit
             </Button>
@@ -86,9 +86,9 @@ export function PatientDetail() {
 
       <SimpleGrid cols={4}>
         <StatCard label="Visits completed" value={completed.length} />
-        <StatCard label="Last visit" value={<Text span fz={22} fw={800}>{formatDate(patient.lastVisit)}</Text>} />
-        <StatCard label="Next appointment" value={<Text span fz={22} fw={800}>{upcoming ? formatDate(upcoming.startsAt) : 'None'}</Text>} />
-        <StatCard label="Visit charges (completed)" value={<Text span fz={22} fw={800}>{formatRupees(totalPaise)}</Text>} hint={missed ? `${missed} missed appointment${missed > 1 ? 's' : ''}` : undefined} />
+        <StatCard label="Last visit" value={<Text span fz="clamp(16px, 1.6vw, 22px)" fw={800}>{formatDate(patient.lastVisit)}</Text>} />
+        <StatCard label="Next appointment" value={<Text span fz="clamp(16px, 1.6vw, 22px)" fw={800}>{upcoming ? formatDate(upcoming.startsAt) : 'None'}</Text>} />
+        <StatCard label="Visit charges (completed)" value={<Text span fz="clamp(16px, 1.6vw, 22px)" fw={800}>{formatRupees(totalPaise)}</Text>} hint={missed ? `${missed} missed appointment${missed > 1 ? 's' : ''}` : undefined} />
       </SimpleGrid>
 
       <Card padding={0}>

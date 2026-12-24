@@ -6,6 +6,7 @@ import { financialYear, istDayBoundsUtc } from '@shared/dates'
 import { docTypeFor, paymentStatus, summarizeBill, type DocType } from '@shared/gst'
 import { formatRupees } from '@shared/money'
 import { formatInvoiceNo, formatReceiptNo } from '@shared/numbering'
+import { changeStatus } from './appointments'
 import { audit, getSetting } from './audit'
 import { clinicProfile } from './clinic'
 import { int, obj, oneOf, optionalText, text } from './validate'
@@ -129,7 +130,7 @@ function insertPayment(db: Database, user: SessionUser, invoiceId: number, input
   })
 }
 
-/** Makes the invoice for a completed visit, with the first payment if one is given. */
+/** Makes the invoice for a visit, with the first payment if one is given. A patient who is still booked is checked in. */
 export function issueInvoice(db: Database, user: SessionUser, appointmentId: number, payment: unknown, now = new Date()): InvoiceDetail {
   const id = db.transaction(() => {
     const appt = db
@@ -139,7 +140,8 @@ export function issueInvoice(db: Database, user: SessionUser, appointmentId: num
       )
       .get(appointmentId) as { status: string; doctor_id: number; patient_id: number; code: string; name: string; mobile: string; email: string | null } | undefined
     if (!appt) throw new AppError('NOT_FOUND', 'Appointment not found')
-    if (appt.status !== 'completed') throw new AppError('CONFLICT', 'Mark the visit as completed before billing it')
+    if (appt.status === 'cancelled' || appt.status === 'no_show') throw new AppError('CONFLICT', 'A cancelled or missed appointment can’t be billed')
+    if (appt.status === 'booked') changeStatus(db, user, appointmentId, 'check_in', undefined, now)
     const items = db.prepare('SELECT * FROM appointment_items WHERE appointment_id = ? AND invoice_id IS NULL ORDER BY id').all(appointmentId) as Array<Record<string, number>>
     if (items.length === 0) throw new AppError('CONFLICT', 'This visit has already been billed')
     const clinic = clinicProfile(db, appt.doctor_id)

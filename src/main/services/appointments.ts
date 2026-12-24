@@ -96,6 +96,7 @@ interface ApptRow {
   taxable: number
   tax: number
   total: number
+  billed: 0 | 1
 }
 
 const APPT_SELECT = `
@@ -107,7 +108,8 @@ const APPT_SELECT = `
          coalesce((SELECT sum((i.discount_paise * 20000 + 10000 + i.tax_rate_bp) / (2 * (10000 + i.tax_rate_bp))) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS discount_ex_tax,
          coalesce((SELECT sum(i.taxable_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS taxable,
          coalesce((SELECT sum(i.cgst_paise + i.sgst_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS tax,
-         coalesce((SELECT sum(i.total_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS total
+         coalesce((SELECT sum(i.total_paise) FROM appointment_items i WHERE i.appointment_id = a.id), 0) AS total,
+         EXISTS (SELECT 1 FROM invoices v WHERE v.appointment_id = a.id AND v.status = 'issued') AS billed
     FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN doctors d ON d.id = a.doctor_id`
 
 function toDayAppointment(r: ApptRow, today: string): DayAppointment {
@@ -123,7 +125,8 @@ function toDayAppointment(r: ApptRow, today: string): DayAppointment {
     discountExTaxPaise: r.discount_ex_tax,
     taxablePaise: r.taxable,
     taxPaise: r.tax,
-    totalPaise: r.total
+    totalPaise: r.total,
+    billed: r.billed === 1
   }
 }
 
@@ -513,6 +516,9 @@ export function changeStatus(db: Database, user: SessionUser, apptId: number, ac
           db.prepare('UPDATE appointment_items SET performed = 0 WHERE appointment_id = ?').run(apptId)
           to = 'checked_in'
         } else {
+          if (db.prepare('SELECT 1 FROM appointment_items WHERE appointment_id = ? AND invoice_id IS NOT NULL').get(apptId)) {
+            throw new AppError('CONFLICT', 'This visit has been billed, so the check-in can’t be undone. Cancel the bill first.')
+          }
           db.prepare("UPDATE appointments SET status = 'booked', checked_in_at = NULL WHERE id = ?").run(apptId)
           to = 'booked'
         }

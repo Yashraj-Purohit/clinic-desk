@@ -18,7 +18,7 @@ let failures = 0
 async function launch(dbRelative: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: ['.'],
-    env: { ...process.env, CLINIC_DEV_DB: dbRelative, ELECTRON_RENDERER_URL: '' }
+    env: { ...process.env, CLINIC_DEV_DB: dbRelative, CLINIC_BACKGROUND: '1', ELECTRON_RENDERER_URL: '' }
   })
   const page = await app.firstWindow()
   page.setDefaultTimeout(15000)
@@ -266,11 +266,37 @@ console.log('Seeded data')
   if (await firstCheckIn.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
     await firstCheckIn.click()
     await page.getByRole('tab', { name: /In clinic/ }).click()
-    await check('quick check-in from Today', () => page.getByRole('button', { name: 'Completed' }).first().waitFor())
-    await page.getByRole('button', { name: 'Completed' }).first().click()
+    await check('quick check-in from Today', () => page.getByRole('button', { name: 'Mark completed' }).first().waitFor())
+    await page.getByRole('button', { name: 'Mark completed' }).first().click()
     await page.getByRole('tab', { name: /^Completed/ }).click()
     await check('quick complete from Today', () => page.getByRole('row').nth(1).getByText('Completed').waitFor())
+    await check('a completed visit can be billed from Today', async () => {
+      await page.getByRole('row').nth(1).getByRole('button', { name: 'Bill' }).click()
+      await page.getByRole('dialog').getByText(/^Bill /).waitFor()
+      await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click()
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    })
     await shot(page, 'today-after-quick-actions')
+  }
+
+  // Billing a patient who hasn't been checked in
+  await page.getByRole('navigation').getByText('Today', { exact: true }).click()
+  await page.getByRole('tab', { name: /Yet to arrive/ }).click()
+  const waiting = page.getByRole('row').nth(1)
+  if (await waiting.getByRole('button', { name: 'Bill' }).waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+    await waiting.getByRole('button', { name: 'Bill' }).click()
+    await check('billing says it checks the patient in', () => page.getByText('This also checks the patient in.').waitFor())
+    await page.getByRole('button', { name: 'Make invoice' }).click()
+    await page.getByRole('button', { name: 'Open visit' }).click()
+    await check('a billed patient is checked in', () => page.getByRole('main').getByText('Checked in', { exact: true }).waitFor())
+    await check('a billed visit can’t be cancelled, only completed', async () => {
+      await page.getByRole('button', { name: 'Mark completed' }).waitFor()
+      if (await page.getByRole('button', { name: /Cancel appointment|Undo/ }).count()) throw new Error('cancel or undo is offered')
+    })
+    await shot(page, 'visit-billed-early')
+    await page.getByRole('navigation').getByText('Today', { exact: true }).click()
+    await page.getByRole('row').nth(1).waitFor()
+    await shot(page, 'today-billed-early')
   }
 
   // Billing: part payment by reception, then refund and cancel by the administrator

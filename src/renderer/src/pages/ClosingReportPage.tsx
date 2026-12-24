@@ -24,17 +24,23 @@ export function ClosingReportPage() {
 
   useEffect(() => {
     let live = true
-    setReport(null)
     setError(null)
     setSaved(false)
     call('reports:closing', from, to).then(
       (r) => live && setReport(r),
-      (e) => live && setError(errorMessage(e))
+      (e) => {
+        if (!live) return
+        setReport(null)
+        setError(errorMessage(e))
+      }
     )
     return () => {
       live = false
     }
   }, [from, to])
+
+  // Until the new dates arrive, the old report stays on screen, faded, and can't be saved or printed.
+  const current = report?.from === from && report.to === to
 
   async function save(format: 'excel' | 'pdf') {
     setSaving(format)
@@ -49,21 +55,21 @@ export function ClosingReportPage() {
   }
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <style>{'@page { size: A4 landscape; margin: 10mm }'}</style>
       <div className="no-print">
         <PageHeader
           title="Daily closing"
-          subtitle="Completed visits, what was billed, and the money that came in"
+          subtitle="The day’s visits, what was billed, and the money that came in"
           actions={
             <>
-              <Button variant="default" leftSection={<IconFileSpreadsheet size={18} />} disabled={!report} loading={saving === 'excel'} onClick={() => void save('excel')}>
+              <Button variant="default" leftSection={<IconFileSpreadsheet size={18} />} disabled={!current} loading={saving === 'excel'} onClick={() => void save('excel')}>
                 Save for Excel
               </Button>
-              <Button variant="default" leftSection={<IconFileTypePdf size={18} />} disabled={!report} loading={saving === 'pdf'} onClick={() => void save('pdf')}>
+              <Button variant="default" leftSection={<IconFileTypePdf size={18} />} disabled={!current} loading={saving === 'pdf'} onClick={() => void save('pdf')}>
                 Save PDF
               </Button>
-              <Button leftSection={<IconPrinter size={18} />} disabled={!report} onClick={() => window.print()}>
+              <Button leftSection={<IconPrinter size={18} />} disabled={!current} onClick={() => window.print()}>
                 Print
               </Button>
             </>
@@ -85,7 +91,13 @@ export function ClosingReportPage() {
           Saved. The file isn’t locked like the clinic’s data, so keep it somewhere private.
         </Alert>
       )}
-      {report ? <Sheet report={report} /> : !error && <Loader />}
+      {report ? (
+        <div className={current ? undefined : 'stale'} aria-busy={!current}>
+          <Sheet report={report} />
+        </div>
+      ) : (
+        !error && <Loader />
+      )}
     </Stack>
   )
 }
@@ -94,9 +106,10 @@ function Sheet({ report: r }: { report: ClosingReport }) {
   const navigate = useNavigate()
   const t = r.totals
   const range = r.from !== r.to
-  const waiting = r.counts.booked + r.counts.checked_in
+  // Billed patients who are still in the clinic are already in the rows.
+  const waiting = r.counts.booked + r.counts.checked_in - r.rows.filter((v) => v.status !== 'completed').length
   return (
-    <Stack gap="lg" className="report">
+    <Stack gap="xl" className="report">
       <div className="print-only">
         <Title order={2}>{r.clinicName}</Title>
         <Text>
@@ -122,9 +135,10 @@ function Sheet({ report: r }: { report: ClosingReport }) {
       <Card padding={0}>
         {r.rows.length === 0 ? (
           <Text c="dimmed" ta="center" py={48}>
-            No completed visits {range ? 'on these dates' : 'on this day'}.
+            No completed or billed visits {range ? 'on these dates' : 'on this day'}.
           </Text>
         ) : (
+          <Table.ScrollContainer minWidth={960} type="native">
           <Table fz="xs" horizontalSpacing={6} verticalSpacing={6}>
             <Table.Thead>
               <Table.Tr>
@@ -155,7 +169,7 @@ function Sheet({ report: r }: { report: ClosingReport }) {
                       {v.patient.patientCode}
                     </Text>
                   </Table.Td>
-                  <Table.Td>{v.services}</Table.Td>
+                  <Table.Td miw={150}>{v.services}</Table.Td>
                   <Table.Td ta="right">{formatRupees(v.taxablePaise + v.discountExTaxPaise)}</Table.Td>
                   <Table.Td ta="right">{money(v.discountExTaxPaise)}</Table.Td>
                   <Table.Td ta="right">{formatRupees(v.taxablePaise)}</Table.Td>
@@ -192,6 +206,7 @@ function Sheet({ report: r }: { report: ClosingReport }) {
               </Table.Tr>
             </Table.Tbody>
           </Table>
+          </Table.ScrollContainer>
         )}
       </Card>
 
@@ -201,7 +216,7 @@ function Sheet({ report: r }: { report: ClosingReport }) {
           rows={[
             ['Appointments booked', Object.values(r.counts).reduce((a, b) => a + b, 0)],
             ['Completed visits', r.counts.completed],
-            ['Still booked or checked in', waiting],
+            ['Still booked or checked in', r.counts.booked + r.counts.checked_in],
             ['Cancelled', r.counts.cancelled],
             ['No show', r.counts.no_show],
             ['Patients visited', t.patients],
@@ -210,7 +225,7 @@ function Sheet({ report: r }: { report: ClosingReport }) {
           ]}
         />
         <Figures
-          title="Completed visits, in rupees"
+          title="Completed or billed visits, in rupees"
           rows={[
             ['Before discounts', formatRupees(t.basePaise)],
             ['Discounts', formatRupees(t.discountPaise)],

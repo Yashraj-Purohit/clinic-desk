@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Group, Loader, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Box, Group, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core'
 import { DatePicker } from '@mantine/dates'
 import type { ClinicHours, DaySchedule } from '@shared/appointments'
 import { istDate, istTime } from '@shared/dates'
@@ -39,7 +39,6 @@ export function SlotPicker({
 
   useEffect(() => {
     let live = true
-    setSchedule(null)
     call('appointments:day', date).then((s) => live && setSchedule(s), () => live && setSchedule({ date, appointments: [], counts: { booked: 0, checked_in: 0, completed: 0, cancelled: 0, no_show: 0 } }))
     return () => {
       live = false
@@ -48,13 +47,14 @@ export function SlotPicker({
 
   const taken = useMemo(() => {
     const map = new Map<string, number>()
-    for (const a of schedule?.appointments ?? []) {
+    if (schedule?.date !== date) return null
+    for (const a of schedule.appointments) {
       if (a.status === 'cancelled' || a.status === 'no_show' || a.id === ignoreAppointmentId) continue
       const t = istTime(new Date(a.startsAt))
       map.set(t, (map.get(t) ?? 0) + 1)
     }
     return map
-  }, [schedule, ignoreAppointmentId])
+  }, [schedule, date, ignoreAppointmentId])
 
   return (
     <Group align="flex-start" gap="xl" wrap="nowrap">
@@ -68,14 +68,11 @@ export function SlotPicker({
       />
       <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
         <Text fw={600}>{longDate(date)}</Text>
-        {!schedule ? (
-          <Loader size="sm" />
-        ) : (
           <Box mah={340} style={{ overflowY: 'auto' }} pr={4}>
-            <SimpleGrid cols={4} spacing={6} verticalSpacing={6} role="listbox" aria-label="Time">
+            <SimpleGrid cols={{ base: 3, lg: 4 }} spacing={6} verticalSpacing={6} role="listbox" aria-label="Time">
               {slots(hours).map((s) => {
                 const past = date === today && s < nowTime.slice(0, 5) && s !== time
-                const n = taken.get(s) ?? 0
+                const n = taken?.get(s) ?? 0
                 const selected = s === time
                 return (
                   <UnstyledButton
@@ -99,14 +96,13 @@ export function SlotPicker({
                       {slotLabel(s)}
                     </Text>
                     <Text size="xs" inherit c={selected ? 'white' : n ? 'orange.7' : 'dimmed'}>
-                      {n ? `${n} booked` : 'Free'}
+                      {!taken ? '…' : n ? `${n} booked` : 'Free'}
                     </Text>
                   </UnstyledButton>
                 )
               })}
             </SimpleGrid>
           </Box>
-        )}
       </Stack>
     </Group>
   )

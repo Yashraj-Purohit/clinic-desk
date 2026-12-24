@@ -22,7 +22,7 @@ export function Staff() {
   useEffect(load, [load])
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader
         crumbs={[{ label: 'Admin' }, { label: 'Staff' }]}
         title="Staff"

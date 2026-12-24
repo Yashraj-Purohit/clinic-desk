@@ -22,7 +22,12 @@ export const theme = createTheme({
     Button: { defaultProps: { size: 'md' } },
     TextInput: { defaultProps: { size: 'md' } },
     Card: { defaultProps: { withBorder: true, padding: 'lg', radius: 'lg', shadow: 'xs' } },
-    Badge: { defaultProps: { radius: 'sm' } },
-    Table: { defaultProps: { verticalSpacing: 'sm', horizontalSpacing: 'md' } }
+    // A badge never shrinks: "CO…" says nothing.
+    Badge: { defaultProps: { radius: 'sm' }, styles: { root: { minWidth: 'max-content', flexShrink: 0 } } },
+    Avatar: { styles: { root: { flexShrink: 0 } } },
+    NumberInput: { defaultProps: { thousandsGroupStyle: 'lakh' } },
+    // styles.css always keeps room for the scrollbar, so a dialog must not shift the page to make up for it.
+    Modal: { defaultProps: { removeScrollProps: { removeScrollBar: false } } },
+    Table: { defaultProps: { verticalSpacing: 'md', horizontalSpacing: 'lg' } }
   }
 })

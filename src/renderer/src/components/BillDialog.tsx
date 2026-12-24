@@ -6,7 +6,7 @@ import { call, errorMessage } from '../api'
 import { formatRupees } from '../format'
 import { PaymentFields, paymentDraft, toPayment } from './PaymentFields'
 
-/** Makes the invoice for a completed visit and takes the payment in one step. */
+/** Makes the invoice for a visit and takes the payment in one step. */
 export function BillDialog({ visit, onClose }: { visit: DayAppointment; onClose(): void }) {
   const navigate = useNavigate()
   // Bills are rounded to the rupee, so offer the rounded amount.
@@ -39,6 +39,7 @@ export function BillDialog({ visit, onClose }: { visit: DayAppointment; onClose(
         <Text size="sm" c="dimmed">
           {payment ? 'An invoice can’t be edited after this. Check the services first.' : 'No payment now: the invoice will show the full amount as balance.'}
         </Text>
+        {visit.status === 'booked' && <Text size="sm">This also checks the patient in.</Text>}
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>

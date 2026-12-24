@@ -62,14 +62,33 @@ describe('issuing', () => {
     expect(auditActions(t.db)).toEqual(expect.arrayContaining(['invoice.issue', 'payment.receive']))
   })
 
-  it('bills a visit once, only when completed, and numbers run on', () => {
+  it('bills a visit once, and numbers run on', () => {
     expect(unbilledVisits(t.db, NOW).map((a) => a.id)).toEqual([visit])
     issueInvoice(t.db, desk, visit, null, NOW)
     expect(unbilledVisits(t.db, NOW)).toEqual([])
     expect(() => issueInvoice(t.db, desk, visit, null, NOW)).toThrow(/already been billed/)
-    const open = bookAppointment(t.db, desk, { patientId: 1, doctorId: 1, date: '2026-12-20', time: '11:00', durationMin: 15, remarks: null, lines: [line(3)] }, { now: NOW, confirmedSameDay: true }).id
-    expect(() => issueInvoice(t.db, desk, open, null, NOW)).toThrow(/completed/)
     expect(issueInvoice(t.db, desk, completedVisit(), null, new Date('2027-04-02T05:00:00Z')).invoiceNo).toBe('INV13')
+  })
+
+  it('checks a booked patient in when billed, and keeps it that way until the bill is cancelled', () => {
+    const book = (date: string) =>
+      bookAppointment(t.db, desk, { patientId: 1, doctorId: 1, date, time: '11:00', durationMin: 15, remarks: null, lines: [line(3)] }, { now: NOW, confirmedSameDay: true }).id
+    const id = book('2026-12-20')
+    const invoice = issueInvoice(t.db, desk, id, null, NOW)
+    expect(getAppointment(t.db, id, NOW)).toMatchObject({ status: 'checked_in', checkedInAt: NOW.toISOString(), billed: true })
+    expect(auditActions(t.db)).toContain('appointment.check_in')
+    expect(() => changeStatus(t.db, desk, id, 'undo', undefined, NOW)).toThrow(/billed/)
+    expect(() => changeStatus(t.db, desk, id, 'cancel', 'Left', NOW)).toThrow(/billed/)
+    expect(changeStatus(t.db, desk, id, 'complete', undefined, NOW)).toMatchObject({ status: 'completed', billed: true })
+    cancelInvoice(t.db, desk, invoice.id, 'Mistake', NOW)
+    expect(getAppointment(t.db, id, NOW)).toMatchObject({ status: 'completed', billed: false })
+
+    // Nothing is billed, and nobody is checked in, for a later day or a cancelled visit.
+    const later = book('2026-12-22')
+    expect(() => issueInvoice(t.db, desk, later, null, NOW)).toThrow(/later day/)
+    expect(getAppointment(t.db, later, NOW)).toMatchObject({ status: 'booked', billed: false })
+    changeStatus(t.db, desk, later, 'cancel', 'Test', NOW)
+    expect(() => issueInvoice(t.db, desk, later, null, NOW)).toThrow(/cancelled or missed/)
   })
 
   it('breaks a visit waiting for its bill into base price, discount, GST and total', () => {

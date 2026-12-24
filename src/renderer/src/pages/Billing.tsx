@@ -40,7 +40,7 @@ export function Billing() {
   if (!unbilled || !invoices) return <Loader />
 
   return (
-    <Stack gap="lg">
+    <Stack gap="xl">
       <PageHeader title="Billing" subtitle="Bill completed visits, take payments and print invoices" />
       <Card padding={0}>
         <Tabs defaultValue="unbilled" px="md" pt="xs" pb="md">
@@ -58,18 +58,19 @@ export function Billing() {
                 Every completed visit has been billed.
               </Text>
             ) : (
-              <Table verticalSpacing="sm" horizontalSpacing="xs">
+              <Table.ScrollContainer minWidth={1000} type="native" className="sticky-actions">
+              <Table horizontalSpacing="xs" layout="fixed">
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th>Visit</Table.Th>
+                    <Table.Th w={105}>Visit</Table.Th>
                     <Table.Th>Patient</Table.Th>
                     <Table.Th>Services</Table.Th>
-                    <Table.Th ta="right">Base price</Table.Th>
-                    <Table.Th ta="right">Discount</Table.Th>
-                    <Table.Th ta="right">After discount</Table.Th>
-                    <Table.Th ta="right">GST</Table.Th>
-                    <Table.Th ta="right">Total</Table.Th>
-                    <Table.Th />
+                    <Table.Th w={112} ta="right">Base price</Table.Th>
+                    <Table.Th w={105} ta="right">Discount</Table.Th>
+                    <Table.Th w={112} ta="right">After discount</Table.Th>
+                    <Table.Th w={120} ta="right">GST</Table.Th>
+                    <Table.Th w={118} ta="right">Total</Table.Th>
+                    <Table.Th w={110} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -87,7 +88,11 @@ export function Billing() {
                           {a.patient.patientCode}
                         </Text>
                       </Table.Td>
-                      <Table.Td>{a.services}</Table.Td>
+                      <Table.Td>
+                        <Text size="sm" lineClamp={4} title={a.services}>
+                          {a.services}
+                        </Text>
+                      </Table.Td>
                       <Table.Td ta="right">{formatRupees(a.taxablePaise + a.discountExTaxPaise)}</Table.Td>
                       <Table.Td ta="right">{a.discountExTaxPaise ? <span style={{ whiteSpace: 'nowrap' }}>−{formatRupees(a.discountExTaxPaise)}</span> : '—'}</Table.Td>
                       <Table.Td ta="right">{formatRupees(a.taxablePaise)}</Table.Td>
@@ -105,19 +110,20 @@ export function Billing() {
                         {formatRupees(a.totalPaise)}
                       </Table.Td>
                       <Table.Td ta="right">
-                        <Group gap="xs" justify="flex-end" wrap="nowrap">
-                          <Button size="xs" variant="default" onClick={() => navigate(`/appointments/${a.id}`)}>
-                            Open visit
-                          </Button>
+                        <Stack gap={6}>
                           <Button size="xs" onClick={() => setBilling(a)}>
                             Bill
                           </Button>
-                        </Group>
+                          <Button size="xs" px={6} variant="default" onClick={() => navigate(`/appointments/${a.id}`)}>
+                            Open visit
+                          </Button>
+                        </Stack>
                       </Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
               </Table>
+              </Table.ScrollContainer>
             )}
           </Tabs.Panel>
           <Tabs.Panel value="invoices" pt="md">
@@ -127,7 +133,7 @@ export function Billing() {
                 aria-label="Search invoices"
                 placeholder="Invoice number, patient name or ID (any date)"
                 leftSection={<IconSearch size={16} />}
-                w={380}
+                w={440}
                 value={query}
                 onChange={(e) => setQuery(e.currentTarget.value)}
               />
@@ -137,7 +143,7 @@ export function Billing() {
                 {query ? 'No invoice matches.' : 'No invoices on this day.'}
               </Text>
             ) : (
-              <Table highlightOnHover verticalSpacing="sm">
+              <Table highlightOnHover>
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Invoice</Table.Th>
