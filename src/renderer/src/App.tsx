@@ -20,7 +20,7 @@ import {
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { Role } from '@shared/auth'
 import { useAuth } from './auth'
-import { PAGE_BG } from './theme'
+import { LIME, LIME_SOFT, PAGE_BG } from './theme'
 import { Today } from './pages/Today'
 import { Patients } from './pages/Patients'
 import { PatientDetail } from './pages/PatientDetail'
@@ -82,9 +82,9 @@ function TopTab({ label, active, onClick }: { label: string; active: boolean; on
       h="100%"
       px="md"
       fw={active ? 700 : 500}
-      c={active ? 'emerald.8' : 'gray.7'}
+      c={active ? 'leaf.8' : 'gray.8'}
       aria-current={active ? 'page' : undefined}
-      style={{ borderBottom: `3px solid ${active ? 'var(--mantine-color-emerald-6)' : 'transparent'}`, paddingTop: 3 }}
+      style={{ borderBottom: `3px solid ${active ? 'var(--mantine-color-orange-6)' : 'transparent'}`, paddingTop: 3 }}
     >
       {label}
     </UnstyledButton>
@@ -108,6 +108,7 @@ export function App() {
       label={label}
       leftSection={<I size={20} stroke={1.6} />}
       active={isActive(path)}
+      variant="filled"
       onClick={() => navigate(path)}
       py={10}
       fw={500}
@@ -117,14 +118,14 @@ export function App() {
 
   return (
     <AppShell header={{ height: 60 }} navbar={left ? { width: 232, breakpoint: 0 } : undefined} padding="xl">
-      <AppShell.Header px="lg" className="no-print">
+      <AppShell.Header px="lg" className="no-print" bg={LIME}>
         <Group h="100%" justify="space-between" wrap="nowrap">
           <Group h="100%" gap="lg" wrap="nowrap">
             <Group gap={8} wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
-              <Avatar color="emerald" variant="filled" radius="md" size={32}>
+              <Avatar color="orange.6" variant="filled" radius="md" size={32}>
                 <IconStethoscope size={20} />
               </Avatar>
-              <Text fw={800} fz="lg" c="emerald.8">
+              <Text fw={800} fz="lg" c="leaf.8">
                 Clinic Desk
               </Text>
             </Group>
@@ -141,9 +142,9 @@ export function App() {
                           h="100%"
                           px="md"
                           fw={ADMIN.some((a) => isActive(a.path)) ? 700 : 500}
-                          c={ADMIN.some((a) => isActive(a.path)) ? 'emerald.8' : 'gray.7'}
+                          c={ADMIN.some((a) => isActive(a.path)) ? 'leaf.8' : 'gray.8'}
                           style={{
-                            borderBottom: `3px solid ${ADMIN.some((a) => isActive(a.path)) ? 'var(--mantine-color-emerald-6)' : 'transparent'}`,
+                            borderBottom: `3px solid ${ADMIN.some((a) => isActive(a.path)) ? 'var(--mantine-color-orange-6)' : 'transparent'}`,
                             paddingTop: 3
                           }}
                         >
@@ -172,14 +173,14 @@ export function App() {
               <Menu.Target>
                 <UnstyledButton aria-label="Account menu">
                   <Group gap="xs" wrap="nowrap">
-                    <Avatar size={34} color="emerald" radius="xl">
+                    <Avatar size={34} color="leaf" variant="filled" radius="xl">
                       {initials(user.fullName)}
                     </Avatar>
                     <div>
                       <Text size="sm" fw={600} lh={1.2}>
                         {user.fullName}
                       </Text>
-                      <Text size="xs" c="dimmed" lh={1.2}>
+                      <Text size="xs" c="gray.8" lh={1.2}>
                         {ROLE_LABEL[user.role]}
                       </Text>
                     </div>
@@ -217,12 +218,12 @@ export function App() {
       </AppShell.Header>
 
       {left && (
-        <AppShell.Navbar p="sm" aria-label="Main" className="no-print">
+        <AppShell.Navbar p="sm" aria-label="Main" className="no-print" bg={LIME_SOFT}>
           {DESK.map(sideLink)}
           {isAdmin && (
             <>
               <Divider my="sm" />
-              <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm" mb={4}>
+              <Text size="xs" fw={700} c="gray.7" tt="uppercase" px="sm" mb={4}>
                 Admin
               </Text>
               {ADMIN.map(sideLink)}

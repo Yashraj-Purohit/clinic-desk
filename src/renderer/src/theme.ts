@@ -1,26 +1,19 @@
 import { createTheme, type MantineColorsTuple } from '@mantine/core'
 
-/** Emerald, the clinic's accent colour. Index 6 is #00a86b. */
-const emerald: MantineColorsTuple = [
-  '#e6fbf2',
-  '#c9f2df',
-  '#97e5c3',
-  '#5fd6a4',
-  '#2fc98a',
-  '#12bf7a',
-  '#00a86b',
-  '#00925d',
-  '#007a4d',
-  '#00613d'
-]
+// Colours of the clinic's logo and card: green lettering, orange name, lime background.
+const leaf: MantineColorsTuple = ['#eff6ea', '#dcebd3', '#bcd9ae', '#9ac687', '#79b063', '#5e994c', '#47803d', '#356b33', '#29572a', '#1d4320']
+/** Also the colour of warnings; index 4 is the logo's orange. */
+const orange: MantineColorsTuple = ['#fff2ea', '#ffe2d1', '#fcc8a9', '#f9a87a', '#f6884c', '#ee7836', '#dc6525', '#b54e18', '#974012', '#78320d']
 
-/** Light grey page behind white cards (pattern from Ottehr's tracking board). */
-export const PAGE_BG = '#f4f6f8'
+export const LIME = '#cfe886'
+export const LIME_SOFT = '#edf6d3'
+/** Page behind the white cards. */
+export const PAGE_BG = '#f8fbee'
 
 export const theme = createTheme({
-  primaryColor: 'emerald',
+  primaryColor: 'leaf',
   primaryShade: { light: 7, dark: 5 },
-  colors: { emerald },
+  colors: { leaf, orange },
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif',
   headings: { fontWeight: '700' },
   defaultRadius: 'md',

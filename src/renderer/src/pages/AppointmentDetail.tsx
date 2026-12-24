@@ -81,7 +81,7 @@ export function AppointmentDetail() {
       <PageHeader crumbs={[{ label: 'Appointments', to: `/calendar?date=${istDate(new Date(appt.startsAt))}` }, { label: appt.refNo }]} title={`Appointment ${appt.refNo}`} />
 
       {notice && (
-        <Alert color="emerald" icon={<IconCheck size={18} />} withCloseButton onClose={() => setNotice(null)}>
+        <Alert color="leaf" icon={<IconCheck size={18} />} withCloseButton onClose={() => setNotice(null)}>
           {notice}
         </Alert>
       )}
@@ -94,7 +94,7 @@ export function AppointmentDetail() {
       <Card>
         <Group justify="space-between" align="flex-start">
           <Group gap="md" wrap="nowrap" style={{ cursor: 'pointer' }} onClick={() => navigate(`/patients/${p.id}`)}>
-            <Avatar size={56} radius="xl" color="emerald">
+            <Avatar size={56} radius="xl" color="leaf">
               {initials(p.fullName)}
             </Avatar>
             <div>

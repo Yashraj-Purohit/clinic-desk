@@ -89,8 +89,8 @@ export function SlotPicker({
                     style={{
                       borderRadius: 8,
                       textAlign: 'center',
-                      border: `1px solid ${selected ? 'var(--mantine-color-emerald-6)' : 'var(--mantine-color-gray-3)'}`,
-                      background: selected ? 'var(--mantine-color-emerald-6)' : past ? 'var(--mantine-color-gray-1)' : 'white',
+                      border: `1px solid ${selected ? 'var(--mantine-color-leaf-6)' : 'var(--mantine-color-gray-3)'}`,
+                      background: selected ? 'var(--mantine-color-leaf-6)' : past ? 'var(--mantine-color-gray-1)' : 'white',
                       color: selected ? 'white' : past ? 'var(--mantine-color-gray-5)' : undefined,
                       cursor: past ? 'not-allowed' : 'pointer'
                     }}

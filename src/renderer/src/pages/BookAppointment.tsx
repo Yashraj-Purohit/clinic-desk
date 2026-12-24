@@ -17,7 +17,7 @@ function Section({ step, title, children }: { step: number; title: string; child
   return (
     <Card>
       <Group gap="sm" mb="md">
-        <Text fw={800} c="emerald.7" fz="lg">
+        <Text fw={800} c="leaf.7" fz="lg">
           {step}
         </Text>
         <Title order={4}>{title}</Title>

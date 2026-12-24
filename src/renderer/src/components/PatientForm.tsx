@@ -67,7 +67,7 @@ export function PatientForm({ patient, initialName, onSaved, onOpenExisting, onC
   if (duplicates) {
     return (
       <Stack gap="md">
-        <Alert color="yellow" icon={<IconAlertTriangle />} title="This patient may already be registered">
+        <Alert color="orange" icon={<IconAlertTriangle />} title="This patient may already be registered">
           Check the list. If one of them is this patient, open that record instead of making a new one.
         </Alert>
         <Table striped verticalSpacing="sm">

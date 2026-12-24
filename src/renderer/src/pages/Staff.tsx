@@ -50,7 +50,7 @@ export function Staff() {
             <Table.Tr key={s.id} opacity={s.active ? 1 : 0.5}>
               <Table.Td>
                 <Group gap="sm" wrap="nowrap">
-                  <Avatar color={s.role === 'admin' ? 'violet' : 'emerald'} radius="xl" size={34}>
+                  <Avatar color={s.role === 'admin' ? 'violet' : 'leaf'} radius="xl" size={34}>
                     {initials(s.fullName)}
                   </Avatar>
                   <Text fw={600}>{s.fullName}</Text>

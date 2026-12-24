@@ -81,7 +81,7 @@ export function ClosingReportPage() {
         </Alert>
       )}
       {saved && (
-        <Alert color="emerald" className="no-print">
+        <Alert color="leaf" className="no-print">
           Saved. The file isn’t locked like the clinic’s data, so keep it somewhere private.
         </Alert>
       )}
@@ -113,7 +113,7 @@ function Sheet({ report: r }: { report: ClosingReport }) {
       </SimpleGrid>
 
       {(t.unbilledVisits > 0 || waiting > 0) && (
-        <Alert color="yellow">
+        <Alert color="orange">
           {t.unbilledVisits > 0 && `${t.unbilledVisits} completed ${t.unbilledVisits === 1 ? 'visit is' : 'visits are'} not billed yet. `}
           {waiting > 0 && `${waiting} ${waiting === 1 ? 'appointment is' : 'appointments are'} still booked or checked in, so not counted here.`}
         </Alert>

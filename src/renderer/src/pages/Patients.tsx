@@ -90,7 +90,7 @@ export function Patients() {
                 <Table.Tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/patients/${p.id}`)}>
                   <Table.Td>
                     <Group gap="sm" wrap="nowrap">
-                      <Avatar color="emerald" radius="xl" size={36}>
+                      <Avatar color="leaf" radius="xl" size={36}>
                         {initials(p.fullName)}
                       </Avatar>
                       <div>

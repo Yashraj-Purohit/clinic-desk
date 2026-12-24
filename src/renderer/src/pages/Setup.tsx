@@ -20,7 +20,7 @@ export function Setup({ status, onAccountCreated, onDone }: Props) {
       <Paper withBorder shadow="sm" p={40} w={640} radius="lg" className="setup-card">
         <Stack gap="lg">
           <div className="no-print">
-            <Title order={2} c="emerald.8">
+            <Title order={2} c="leaf.8">
               Welcome to Clinic Desk
             </Title>
             <Text c="dimmed">Two steps to set up this computer. You only do this once.</Text>
@@ -114,7 +114,7 @@ function RecoveryKeyStep({ onDone }: { onDone(status: SetupStatus): void }) {
   return (
     <form onSubmit={confirm}>
       <Stack gap="md">
-        <Alert color="yellow" icon={<IconAlertTriangle />} title="Keep this key on paper" className="no-print">
+        <Alert color="orange" icon={<IconAlertTriangle />} title="Keep this key on paper" className="no-print">
           The clinic’s data is locked with this key. If this computer breaks, the key is the only way to open the backups on a new one. Print
           it or write it down, and keep a copy outside the clinic.
         </Alert>

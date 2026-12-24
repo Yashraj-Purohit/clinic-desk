@@ -89,7 +89,7 @@ export function initials(name: string): string {
 
 export function InvoiceBadge({ invoice: v }: { invoice: Pick<InvoiceSummary, 'status' | 'paidPaise' | 'totalPaise'> }) {
   const [label, color] =
-    v.status === 'cancelled' ? ['Cancelled', 'gray'] : v.paidPaise >= v.totalPaise ? ['Paid', 'emerald'] : v.paidPaise > 0 ? ['Part paid', 'yellow'] : ['Unpaid', 'red']
+    v.status === 'cancelled' ? ['Cancelled', 'gray'] : v.paidPaise >= v.totalPaise ? ['Paid', 'leaf'] : v.paidPaise > 0 ? ['Part paid', 'orange'] : ['Unpaid', 'red']
   return (
     <Badge variant="light" color={color} radius="sm">
       {label}

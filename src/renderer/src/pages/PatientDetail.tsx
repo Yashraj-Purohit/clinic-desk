@@ -49,7 +49,7 @@ export function PatientDetail() {
       <Card>
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Group gap="lg" wrap="nowrap" align="flex-start">
-            <Avatar color="emerald" radius="xl" size={72} fz={26}>
+            <Avatar color="leaf" radius="xl" size={72} fz={26}>
               {initials(patient.fullName)}
             </Avatar>
             <div>

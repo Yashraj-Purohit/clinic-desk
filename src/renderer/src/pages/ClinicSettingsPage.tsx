@@ -106,7 +106,7 @@ export function ClinicSettingsPage() {
         </SimpleGrid>
         {error && <Alert color="red">{error}</Alert>}
         {saved && (
-          <Alert color="emerald" icon={<IconCheck size={18} />}>
+          <Alert color="leaf" icon={<IconCheck size={18} />}>
             Saved.
           </Alert>
         )}

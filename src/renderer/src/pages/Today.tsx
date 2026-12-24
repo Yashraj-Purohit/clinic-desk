@@ -105,7 +105,7 @@ export function Today() {
               {longDate(day.date)} · {status.clinicName}
             </span>
             {status.syntheticData && (
-              <Badge color="yellow" variant="light" leftSection={<IconAlertTriangle size={12} />}>
+              <Badge color="orange" variant="light" leftSection={<IconAlertTriangle size={12} />}>
                 Test data
               </Badge>
             )}
@@ -129,8 +129,8 @@ export function Today() {
       <SimpleGrid cols={4}>
         <StatCard label="Expected today" value={expected} hint={`${c.cancelled} cancelled · ${c.no_show} no-show`} />
         <StatCard label="Yet to arrive" value={c.booked} color="blue.7" />
-        <StatCard label="In clinic now" value={c.checked_in} color="yellow.8" />
-        <StatCard label="Completed" value={c.completed} color="emerald.8" />
+        <StatCard label="In clinic now" value={c.checked_in} color="orange.8" />
+        <StatCard label="Completed" value={c.completed} color="leaf.8" />
       </SimpleGrid>
 
       {actionError && (
@@ -193,14 +193,14 @@ function Row({ a, next, onOpen, onAction }: { a: DayAppointment; next: boolean; 
       style={{
         cursor: 'pointer',
         opacity: muted ? 0.55 : 1,
-        boxShadow: next ? 'inset 4px 0 0 var(--mantine-color-emerald-6)' : undefined,
-        background: next ? 'var(--mantine-color-emerald-0)' : undefined
+        boxShadow: next ? 'inset 4px 0 0 var(--mantine-color-leaf-6)' : undefined,
+        background: next ? 'var(--mantine-color-leaf-0)' : undefined
       }}
     >
       <Table.Td>
         <Text fw={700}>{time(a.startsAt)}</Text>
         {next && (
-          <Text size="xs" c="emerald.8" fw={600}>
+          <Text size="xs" c="leaf.8" fw={600}>
             Next
           </Text>
         )}

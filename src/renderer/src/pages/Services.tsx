@@ -54,7 +54,7 @@ export function Services() {
                   <Text span fw={600}>
                     {s.name}
                   </Text>{' '}
-                  {!s.active && <Badge color={needsPrice(s) ? 'orange' : 'gray'}>{needsPrice(s) ? 'Needs price' : 'Not offered'}</Badge>}
+                  {!s.active && <Badge variant="light" color={needsPrice(s) ? 'orange' : 'gray'}>{needsPrice(s) ? 'Needs price' : 'Not offered'}</Badge>}
                 </Table.Td>
                 <Table.Td>{s.category === 'consultation' ? 'Consultation' : 'Procedure'}</Table.Td>
                 <Table.Td>{s.hsn ?? '—'}</Table.Td>

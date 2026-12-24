@@ -170,16 +170,16 @@ function Week({ days, today, onPickDay }: { days: DaySchedule[]; today: string; 
         const active = d.appointments.filter((a) => !faded(a))
         const isToday = d.date === today
         return (
-          <Card key={d.date} padding="xs" style={{ borderColor: isToday ? 'var(--mantine-color-emerald-5)' : undefined, minHeight: 360 }}>
+          <Card key={d.date} padding="xs" style={{ borderColor: isToday ? 'var(--mantine-color-leaf-5)' : undefined, minHeight: 360 }}>
             <UnstyledButton onClick={() => onPickDay(d.date)} mb="xs" w="100%" aria-label={`Open ${longDate(d.date)}`}>
               <Group justify="space-between" wrap="nowrap">
                 <div>
-                  <Text size="xs" c={isToday ? 'emerald.7' : 'dimmed'} fw={700} tt="uppercase">
+                  <Text size="xs" c={isToday ? 'leaf.7' : 'dimmed'} fw={700} tt="uppercase">
                     {weekday}
                   </Text>
                   <Text fw={700}>{day}</Text>
                 </div>
-                <Badge variant="light" color={active.length ? 'emerald' : 'gray'}>
+                <Badge variant="light" color={active.length ? 'leaf' : 'gray'}>
                   {active.length}
                 </Badge>
               </Group>

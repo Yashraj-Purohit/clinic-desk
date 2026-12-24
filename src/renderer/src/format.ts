@@ -19,8 +19,8 @@ export const GENDER_LABEL = { female: 'Female', male: 'Male', other: 'Other' } a
 
 export const STATUS_LABEL: Record<string, { label: string; color: string }> = {
   booked: { label: 'Booked', color: 'blue' },
-  checked_in: { label: 'Checked in', color: 'yellow' },
-  completed: { label: 'Completed', color: 'emerald' },
+  checked_in: { label: 'Checked in', color: 'orange' },
+  completed: { label: 'Completed', color: 'leaf' },
   cancelled: { label: 'Cancelled', color: 'gray' },
   no_show: { label: 'No show', color: 'red' }
 }

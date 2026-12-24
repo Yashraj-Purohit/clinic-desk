@@ -40,7 +40,7 @@ export function PatientPicker({ value, onChange }: { value: PickedPatient | null
       <Card padding="sm" radius="md" withBorder shadow="none" bg="gray.0">
         <Group justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            <Avatar color="emerald" radius="xl">
+            <Avatar color="leaf" radius="xl">
               {initials(value.fullName)}
             </Avatar>
             <div>
