@@ -4,7 +4,8 @@ import { join, resolve } from 'node:path'
 import { openDatabase, type Database } from './db/open'
 import { migrate } from './db/migrate'
 import { generateRecoveryKey, loadProtectedKey, saveProtectedKey } from './db/keys'
-import { addAreaPrices, addClinicList, ensureOtherServices } from './services/catalog'
+import { ensureOtherServices } from './services/catalog'
+import { setClinicList } from './services/clinicList'
 import { DEV_DB_KEY, DEV_DB_RELATIVE_PATH } from './dev'
 
 export class MissingKeyError extends Error {
@@ -28,8 +29,7 @@ export interface OpenedDatabase {
 function prepare(db: Database): void {
   migrate(db)
   ensureOtherServices(db)
-  addClinicList(db)
-  addAreaPrices(db)
+  setClinicList(db)
 }
 
 /**

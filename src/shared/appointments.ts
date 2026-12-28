@@ -40,6 +40,9 @@ export interface ServiceArea {
   pricePaise: number
   /** Priced per piece: what the desk counts, e.g. "warts". The count is the line's quantity. */
   unit?: string
+  /** Only when they differ from the service's own, e.g. a peel for acne is exempt. */
+  hsn?: string
+  taxRateBp?: number
 }
 
 export interface ServiceOption {
@@ -50,6 +53,8 @@ export interface ServiceOption {
   taxRateBp: number
   isOther: boolean
   hsn: string | null
+  /** Priced per piece: what the desk counts, e.g. "lesions". */
+  unit: string | null
   /** Empty when the service has one price. */
   areas: ServiceArea[]
 }
@@ -91,6 +96,8 @@ export interface ServiceItem {
   pricePaise: number
   taxRateBp: number
   active: boolean
+  /** Priced per piece: what the desk counts, e.g. "lesions". */
+  unit?: string | null
   /** When filled, these prices are used and `pricePaise` is the lowest of them. */
   areas: ServiceArea[]
 }

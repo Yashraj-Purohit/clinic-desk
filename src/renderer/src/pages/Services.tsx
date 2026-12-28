@@ -6,9 +6,7 @@ import { call, errorMessage } from '../api'
 import { formatRupees } from '../format'
 import { PageHeader } from '../components/ui'
 
-/** Never priced yet; without a SAC number its GST is unknown too, so it must not read as “None”. */
-const needsPrice = (s: ServiceItem) => !s.active && s.pricePaise === 0
-const needsGst = (s: ServiceItem) => needsPrice(s) && !s.hsn
+const gstText = (bp: number) => (bp ? `${bp / 100}%` : 'None')
 
 function priceRange(s: ServiceItem): string {
   const prices = s.areas.map((a) => a.pricePaise)
@@ -26,7 +24,7 @@ export function Services() {
   }, [])
   const [openId, setOpenId] = useState<number | null>(null)
   const q = query.trim().toLowerCase()
-  const shown = services.filter((s) => s.name.toLowerCase().includes(q) || s.hsn?.startsWith(q))
+  const shown = services.filter((s) => s.name.toLowerCase().includes(q) || s.hsn?.startsWith(q) || s.areas.some((a) => a.name.toLowerCase().includes(q) || a.hsn?.startsWith(q)))
 
   return (
     <Stack gap="xl">
@@ -58,7 +56,7 @@ export function Services() {
             {shown.map((s) => (
               <Fragment key={s.id}>
               <Table.Tr
-                opacity={s.active || needsPrice(s) ? 1 : 0.5}
+                opacity={s.active ? 1 : 0.5}
                 style={s.areas.length ? { cursor: 'pointer' } : undefined}
                 onClick={s.areas.length ? () => setOpenId(openId === s.id ? null : s.id) : undefined}
               >
@@ -79,12 +77,12 @@ export function Services() {
                       {s.name}
                     </Text>
                   )}{' '}
-                  {!s.active && <Badge variant="light" color={needsPrice(s) ? 'orange' : 'gray'}>{!needsPrice(s) ? 'Not offered' : s.areas.length ? 'Needs GST' : 'Needs price'}</Badge>}
+                  {!s.active && <Badge variant="light" color="gray">Not offered</Badge>}
                 </Table.Td>
                 <Table.Td>{s.category === 'consultation' ? 'Consultation' : 'Procedure'}</Table.Td>
-                <Table.Td>{s.hsn ?? '—'}</Table.Td>
-                <Table.Td ta="right" className="nowrap">{needsGst(s) ? 'Not set' : s.taxRateBp ? `${s.taxRateBp / 100}%` : 'None'}</Table.Td>
-                <Table.Td ta="right" className="nowrap">{s.areas.length ? priceRange(s) : needsPrice(s) ? 'Not set' : formatRupees(s.pricePaise)}</Table.Td>
+                <Table.Td>{s.areas.some((a) => (a.hsn ?? s.hsn) !== s.hsn) ? 'Varies' : (s.hsn ?? '—')}</Table.Td>
+                <Table.Td ta="right" className="nowrap">{s.areas.some((a) => (a.taxRateBp ?? s.taxRateBp) !== s.taxRateBp) ? 'Varies' : gstText(s.taxRateBp)}</Table.Td>
+                <Table.Td ta="right" className="nowrap">{s.areas.length ? priceRange(s) : formatRupees(s.pricePaise)}{s.unit && ' each'}</Table.Td>
                 <Table.Td ta="right">
                   <Button size="xs" variant="default" onClick={(e) => {
                       e.stopPropagation()
@@ -98,9 +96,11 @@ export function Services() {
               {openId === s.id &&
                 s.areas.map((a) => (
                   <Table.Tr key={a.name} bg="gray.0">
-                    <Table.Td colSpan={4} pl={48}>
+                    <Table.Td colSpan={2} pl={48}>
                       {a.name}
                     </Table.Td>
+                    <Table.Td>{a.hsn ?? s.hsn ?? '—'}</Table.Td>
+                    <Table.Td ta="right">{gstText(a.taxRateBp ?? s.taxRateBp)}</Table.Td>
                     <Table.Td ta="right" className="nowrap">
                       {formatRupees(a.pricePaise)}
                       {a.unit && ' each'}
@@ -118,7 +118,7 @@ export function Services() {
           </Text>
         )}
       </Card>
-      <Modal size="lg" opened={editing !== null} onClose={() => setEditing(null)} title={<Text fw={700}>{editing === 'new' ? 'Add service' : 'Edit service'}</Text>}>
+      <Modal size="xl" opened={editing !== null} onClose={() => setEditing(null)} title={<Text fw={700}>{editing === 'new' ? 'Add service' : 'Edit service'}</Text>}>
         {editing !== null && (
           <ServiceForm
             service={editing === 'new' ? null : editing}
@@ -138,10 +138,11 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
     name: service?.name ?? '',
     category: service?.category ?? ('procedure' as ServiceItem['category']),
     hsn: service?.hsn ?? '',
-    price: (service && !needsPrice(service) ? service.pricePaise / 100 : '') as number | string,
-    gst: (service && !needsGst(service) ? service.taxRateBp / 100 : '') as number | string,
-    areas: (service?.areas ?? []).map((a) => ({ name: a.name, price: (a.pricePaise / 100) as number | string, unit: a.unit })),
-    active: !service || service.active || needsPrice(service)
+    unit: service?.unit ?? '',
+    price: (service ? service.pricePaise / 100 : '') as number | string,
+    gst: (service ? service.taxRateBp / 100 : '') as number | string,
+    areas: (service?.areas ?? []).map((a) => ({ name: a.name, price: (a.pricePaise / 100) as number | string, unit: a.unit, hsn: a.hsn ?? '', gst: (a.taxRateBp === undefined ? '' : a.taxRateBp / 100) as number | string })),
+    active: !service || service.active
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -159,10 +160,11 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
           name: form.name,
           category: form.category,
           hsn: form.hsn || null,
+          unit: form.unit || null,
           pricePaise: Math.round(Number(form.price) * 100),
           taxRateBp: Math.round(Number(form.gst) * 100),
           active: form.active,
-          areas: form.areas.map((a) => ({ name: a.name, pricePaise: Math.round(Number(a.price) * 100), unit: a.unit }))
+          areas: form.areas.map((a) => ({ name: a.name, pricePaise: Math.round(Number(a.price) * 100), unit: a.unit, hsn: a.hsn || undefined, taxRateBp: a.gst === '' ? undefined : Math.round(Number(a.gst) * 100) }))
         })
       )
     } catch (e) {
@@ -189,22 +191,28 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
           {form.areas.length === 0 && <NumberInput label="Price (GST included)" required prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={form.price} onChange={(v) => setForm({ ...form, price: v })} />}
           <NumberInput label="GST" placeholder="0 if not taxed" required suffix="%" min={0} max={100} decimalScale={2} value={form.gst} onChange={(v) => setForm({ ...form, gst: v })} />
         </Group>
+        <TextInput label="Charged per piece?" description="Type what is counted, e.g. lesions. Booking then asks how many and multiplies the price. Leave empty for a fixed price." maxLength={30} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.currentTarget.value })} />
         <Stack gap="xs">
           {form.areas.length > 0 && (
             <Text size="sm" fw={600}>
               Types or areas, with prices (GST included)
+              <Text span size="xs" c="dimmed" display="block">
+                Fill in the HSN/SAC and GST only where they differ from the service’s own.
+              </Text>
             </Text>
           )}
           {form.areas.map((a, i) => (
             <Group key={i} gap="xs" wrap="nowrap">
               <TextInput aria-label={`Type or area ${i + 1}`} placeholder="e.g. Upper lip" required maxLength={60} style={{ flex: 1 }} value={a.name} onChange={(e) => setArea(i, { name: e.currentTarget.value })} />
               <NumberInput aria-label={`Price ${i + 1}`} required w={130} prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={a.price} onChange={(v) => setArea(i, { price: v })} />
+              <TextInput aria-label={`HSN/SAC ${i + 1}`} placeholder={form.hsn || 'HSN/SAC'} w={100} inputMode="numeric" maxLength={8} value={a.hsn} onChange={(e) => setArea(i, { hsn: e.currentTarget.value })} />
+              <NumberInput aria-label={`GST ${i + 1}`} placeholder={form.gst === '' ? 'GST' : `${form.gst}%`} w={90} suffix="%" min={0} max={100} decimalScale={2} value={a.gst} onChange={(v) => setArea(i, { gst: v })} />
               <ActionIcon variant="subtle" color="gray" aria-label={`Remove ${i + 1}`} onClick={() => setForm({ ...form, areas: form.areas.filter((_, x) => x !== i) })}>
                 <IconTrash size={16} />
               </ActionIcon>
             </Group>
           ))}
-          <Button variant="subtle" size="xs" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setForm({ ...form, areas: [...form.areas, { name: '', price: '', unit: undefined }] })}>
+          <Button variant="subtle" size="xs" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setForm({ ...form, areas: [...form.areas, { name: '', price: '', unit: undefined, hsn: '', gst: '' }] })}>
             {form.areas.length ? 'Add another' : 'Price by type or area'}
           </Button>
         </Stack>

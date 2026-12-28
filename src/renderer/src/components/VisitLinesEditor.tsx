@@ -75,7 +75,7 @@ function preview(line: DraftLine, service: ServiceOption | undefined, rules: Bil
     const price = service.isOther ? toPaise(line.priceRupees) : (area?.pricePaise ?? service.pricePaise)
     const discount =
       line.discountMode === 'pct' ? { type: 'pct' as const, bp: Math.round(line.discountValue * 100) } : line.discountMode === 'flat' ? { type: 'flat' as const, paise: toPaise(line.discountValue) } : null
-    const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.isOther ? Math.round(line.gstPercent * 100) : service.taxRateBp })
+    const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.isOther ? Math.round(line.gstPercent * 100) : (area?.taxRateBp ?? service.taxRateBp) })
     if (rules.maxDiscountBp !== null && a.discountPaise * 10000 > a.grossPaise * rules.maxDiscountBp) {
       return `Reception can give up to ${rules.maxDiscountBp / 100}% off`
     }
@@ -101,14 +101,16 @@ export function VisitLinesEditor({
     group: category === 'consultation' ? 'Consultations' : 'Procedures',
     items: services
       .filter((s) => s.category === category && (rules.otherAllowed || !s.isOther))
-      .map((s) => ({ value: String(s.id), label: s.isOther ? `Other ${category}…` : `${s.name} · ${s.areas.length ? 'from ' : ''}${formatRupees(s.pricePaise)}` }))
+      .map((s) => ({ value: String(s.id), label: s.isOther ? `Other ${category}…` : `${s.name} · ${s.areas.length ? 'from ' : ''}${formatRupees(s.pricePaise)}${s.unit ? ' each' : ''}` }))
   }))
   const set = (key: number, patch: Partial<DraftLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
   let grand = 0
   const rows = lines.map((line) => {
     const svc = line.serviceId ? byId.get(line.serviceId) : undefined
-    const unit = svc && areaOf(line, svc)?.unit
+    const area = svc && areaOf(line, svc)
+    const unit = area?.unit ?? svc?.unit
+    const hsn = area?.hsn ?? svc?.hsn
     const p = preview(line, svc, rules)
     if (p && typeof p !== 'string') grand += p.total
     return (
@@ -137,9 +139,9 @@ export function VisitLinesEditor({
               />
             )}
             {unit && <NumberInput label={`Number of ${unit}`} min={1} max={999} allowDecimal={false} value={line.qty} onChange={(v) => set(line.key, { qty: Number(v) || 1 })} />}
-            {svc && !svc.isOther && (
+            {svc && !svc.isOther && (!svc.areas.length || area) && (
               <Text size="xs" c="dimmed">
-                {svc.hsn ? `HSN/SAC ${svc.hsn}` : 'No HSN/SAC number yet. The administrator can add it in Services & prices.'}
+                {hsn ? `HSN/SAC ${hsn}` : 'No HSN/SAC number yet. The administrator can add it in Services & prices.'}
               </Text>
             )}
             {svc?.isOther && (

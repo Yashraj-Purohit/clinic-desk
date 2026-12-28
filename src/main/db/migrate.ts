@@ -1,6 +1,7 @@
 import type { Database } from './open'
 import { sql as initial } from './migrations/0001_initial'
 import { sql as serviceAreas } from './migrations/0002_service_areas'
+import { sql as serviceUnit } from './migrations/0003_service_unit'
 
 export interface Migration {
   version: number
@@ -11,7 +12,8 @@ export interface Migration {
 /** Append new migrations at the end. Never edit one that has shipped. */
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'initial', sql: initial },
-  { version: 2, name: 'service_areas', sql: serviceAreas }
+  { version: 2, name: 'service_areas', sql: serviceAreas },
+  { version: 3, name: 'service_unit', sql: serviceUnit }
 ]
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

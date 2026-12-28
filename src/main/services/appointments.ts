@@ -52,12 +52,12 @@ function activeServices(db: Database): ServiceOption[] {
   return (
     db
       .prepare(
-        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, s.sac_code, s.areas, t.rate_bp
+        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, s.sac_code, s.areas, s.unit, t.rate_bp
            FROM services s JOIN tax_rates t ON t.id = s.default_tax_rate_id
           WHERE s.active = 1 ORDER BY s.category, s.sort_order, s.name`
       )
-      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; sac_code: string | null; areas: string; rate_bp: number }>
-  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1, hsn: s.sac_code, areas: JSON.parse(s.areas) as ServiceArea[] }))
+      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; sac_code: string | null; areas: string; unit: string | null; rate_bp: number }>
+  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1, hsn: s.sac_code, unit: s.unit, areas: JSON.parse(s.areas) as ServiceArea[] }))
 }
 
 export function bookingOptions(db: Database, user: SessionUser): BookingOptions {
@@ -276,6 +276,9 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
       if (!area) throw new AppError('INVALID', `${label} (${svc.name}): choose the type or area`)
       name = `${svc.name} – ${area.name}`
       unitPricePaise = area.pricePaise
+      sac = area.hsn ?? sac
+      taxRateBp = area.taxRateBp ?? taxRateBp
+      purpose = taxRateBp > 0 ? 'cosmetic' : 'therapeutic'
     }
     if (svc.is_other) {
       if (!rules.otherAllowed) throw new AppError('FORBIDDEN', 'Only an administrator can add an “Other” service')
