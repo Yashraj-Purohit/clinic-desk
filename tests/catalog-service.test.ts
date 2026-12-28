@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { addClinicList, ensureOtherServices, listServices, saveService } from '../src/main/services/catalog'
+import { addAreaPrices, addClinicList, ensureOtherServices, listServices, saveService } from '../src/main/services/catalog'
 import { bookAppointment, bookingOptions, changeStatus, getAppointment } from '../src/main/services/appointments'
+import { setSetting } from '../src/main/services/audit'
 import { issueInvoice } from '../src/main/services/billing'
 import { createPatient } from '../src/main/services/patients'
 import { auditActions, makeDb, receptionUser, type TestDb } from './helpers'
@@ -76,4 +77,66 @@ it('refuses duplicates and bad values, and hides a service no longer offered', (
   expect(() => saveService(t.db, user, 999, PEEL)).toThrow(/not found/)
   saveService(t.db, user, peel.id, { ...PEEL, active: false })
   expect(bookingOptions(t.db, user).services.some((s) => s.id === peel.id)).toBe(false)
+})
+
+it('prices laser hair reduction by area, on the visit and the invoice', () => {
+  addAreaPrices(t.db)
+  const laser = listServices(t.db).find((s) => s.name === 'Laser hair reduction')!
+  expect(laser.active).toBe(false)
+  expect(laser.areas).toHaveLength(9)
+  saveService(t.db, user, laser.id, { ...laser, hsn: '999722', taxRateBp: 500, active: true })
+  addAreaPrices(t.db)
+  const line = { serviceId: laser.id, qty: 1, discount: null }
+  expect(() => book([line])).toThrow(/choose the type or area/)
+  expect(() => book([{ ...line, area: 'Back' }])).toThrow(/choose the type or area/)
+  const visit = book([{ ...line, area: 'Upper lip', pricePaise: 1 }, { ...line, area: 'Full face' }])
+  expect(visit.lines.map((l) => [l.name, l.area, l.totalPaise])).toEqual([
+    ['Laser hair reduction – Upper lip', 'Upper lip', 150000],
+    ['Laser hair reduction – Full face', 'Full face', 800000]
+  ])
+  saveService(t.db, user, laser.id, { ...laser, active: true, areas: [{ name: 'Upper lip', pricePaise: 200000 }] })
+  changeStatus(t.db, user, visit.id, 'complete', undefined, NOW)
+  expect(issueInvoice(t.db, user, visit.id, null, NOW).lines[0]).toMatchObject({ name: 'Laser hair reduction – Upper lip', totalPaise: 150000 })
+})
+
+it('refuses areas with no price or the same name', () => {
+  const area = { name: 'Chin', pricePaise: 200000 }
+  expect(() => saveService(t.db, user, null, { ...PEEL, areas: [{ ...area, pricePaise: 0 }] })).toThrow(/Price for Chin/)
+  expect(() => saveService(t.db, user, null, { ...PEEL, areas: [area, { ...area, name: 'chin' }] })).toThrow(/same name/)
+  expect(saveService(t.db, user, null, { ...PEEL, areas: [area, { name: 'Lip', pricePaise: 100000 }] })[0].pricePaise).toBe(100000)
+})
+
+it('adds the laser areas to a service that already had one price', () => {
+  saveService(t.db, user, null, { ...PEEL, name: 'Laser hair reduction', pricePaise: 350000 })
+  addAreaPrices(t.db)
+  expect(listServices(t.db).filter((s) => s.name === 'Laser hair reduction')).toMatchObject([{ active: true, hsn: '999722', taxRateBp: 500, pricePaise: 150000, areas: { length: 9 } }])
+})
+
+it('prices chemical peeling by type, without undoing what the administrator changed', () => {
+  setSetting(t.db, 'laser_areas_added', 'true') // a copy that already has the laser prices
+  addAreaPrices(t.db)
+  expect(listServices(t.db).map((s) => [s.name, s.areas.length])).toEqual([['Chemical peeling', 10], ['Dermatological surgical procedure', 11], ['Laser toning', 5], ['PRP GFC therapy', 3]])
+  const peel = listServices(t.db)[0]
+  expect(peel).toMatchObject({ name: 'Chemical peeling', active: false, areas: { length: 10 } })
+  saveService(t.db, user, peel.id, { ...peel, hsn: '999722', taxRateBp: 500, active: true, areas: peel.areas.slice(0, 2) })
+  addAreaPrices(t.db)
+  expect(listServices(t.db).find((s) => s.id === peel.id)!.areas).toEqual([{ name: 'Acne', pricePaise: 300000 }, { name: 'Melasma', pricePaise: 400000 }])
+  expect(book([{ serviceId: peel.id, qty: 1, discount: null, area: 'Melasma' }]).lines[0]).toMatchObject({ name: 'Chemical peeling – Melasma', totalPaise: 400000 })
+})
+
+it('renames PRP therapy instead of adding it twice', () => {
+  const [prp] = saveService(t.db, user, null, { ...PEEL, name: 'PRP therapy' })
+  addAreaPrices(t.db)
+  expect(listServices(t.db).filter((s) => s.name.startsWith('PRP'))).toMatchObject([
+    { id: prp.id, name: 'PRP GFC therapy', active: true, pricePaise: 800000, areas: [{ name: 'Face' }, { name: 'Hair' }, { name: 'PRP Exosomes', pricePaise: 1500000 }] }
+  ])
+})
+
+it('charges warts by number, and still does after an edit', () => {
+  addAreaPrices(t.db)
+  const surgery = listServices(t.db).find((s) => s.name === 'Dermatological surgical procedure')!
+  saveService(t.db, user, surgery.id, { ...surgery, hsn: '9993', active: true })
+  const saved = listServices(t.db).find((s) => s.id === surgery.id)!
+  expect(saved.areas.filter((a) => a.unit)).toEqual([{ name: 'Removal of warts', pricePaise: 300000, unit: 'warts' }])
+  expect(book([{ serviceId: surgery.id, qty: 4, discount: null, area: 'Removal of warts' }]).lines[0]).toMatchObject({ qty: 4, unitPricePaise: 300000, totalPaise: 1200000 })
 })

@@ -13,6 +13,7 @@ import type {
   ClinicHours,
   DayAppointment,
   DaySchedule,
+  ServiceArea,
   ServiceOption,
   StatusAction,
   VisitLine
@@ -51,12 +52,12 @@ function activeServices(db: Database): ServiceOption[] {
   return (
     db
       .prepare(
-        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, s.sac_code, t.rate_bp
+        `SELECT s.id, s.category, s.name, s.base_price_paise, s.is_other, s.sac_code, s.areas, t.rate_bp
            FROM services s JOIN tax_rates t ON t.id = s.default_tax_rate_id
           WHERE s.active = 1 ORDER BY s.category, s.sort_order, s.name`
       )
-      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; sac_code: string | null; rate_bp: number }>
-  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1, hsn: s.sac_code }))
+      .all() as Array<{ id: number; category: 'consultation' | 'procedure'; name: string; base_price_paise: number; is_other: number; sac_code: string | null; areas: string; rate_bp: number }>
+  ).map((s) => ({ id: s.id, category: s.category, name: s.name, pricePaise: s.base_price_paise, taxRateBp: s.rate_bp, isOther: s.is_other === 1, hsn: s.sac_code, areas: JSON.parse(s.areas) as ServiceArea[] }))
 }
 
 export function bookingOptions(db: Database, user: SessionUser): BookingOptions {
@@ -185,6 +186,7 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
       id: number
       service_id: number | null
       name_snapshot: string
+      area: string | null
       sac_snapshot: string | null
       category: 'consultation' | 'procedure'
       qty: number
@@ -204,6 +206,7 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
       id: l.id,
       serviceId: l.service_id,
       name: l.name_snapshot,
+      area: l.area,
       hsn: l.sac_snapshot,
       category: l.category,
       qty: l.qty,
@@ -235,6 +238,7 @@ export function getAppointment(db: Database, apptId: number, now = new Date()): 
 interface CleanLine {
   serviceId: number
   name: string
+  area: string | null
   category: 'consultation' | 'procedure'
   purpose: 'therapeutic' | 'cosmetic'
   sac: string | null
@@ -256,7 +260,7 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
         `SELECT s.*, t.rate_bp FROM services s JOIN tax_rates t ON t.id = s.default_tax_rate_id WHERE s.id = ? AND s.active = 1`
       )
       .get(validId(l.serviceId, 'service')) as
-      | { id: number; name: string; category: 'consultation' | 'procedure'; default_purpose: 'therapeutic' | 'cosmetic'; sac_code: string | null; base_price_paise: number; is_other: number; rate_bp: number }
+      | { id: number; name: string; category: 'consultation' | 'procedure'; default_purpose: 'therapeutic' | 'cosmetic'; sac_code: string | null; base_price_paise: number; is_other: number; areas: string; rate_bp: number }
       | undefined
     if (!svc) throw new AppError('INVALID', `${label}: that service is no longer offered`)
     const qty = int(l.qty ?? 1, `${label} quantity`, 1, 999)
@@ -266,6 +270,13 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
     let sac = svc.sac_code
     let taxRateBp = svc.rate_bp
     let purpose = svc.default_purpose
+    const areas = JSON.parse(svc.areas) as ServiceArea[]
+    const area = areas.find((a) => a.name === l.area) ?? null
+    if (areas.length > 0) {
+      if (!area) throw new AppError('INVALID', `${label} (${svc.name}): choose the type or area`)
+      name = `${svc.name} – ${area.name}`
+      unitPricePaise = area.pricePaise
+    }
     if (svc.is_other) {
       if (!rules.otherAllowed) throw new AppError('FORBIDDEN', 'Only an administrator can add an “Other” service')
       name = text(l.name, `${label}: name of the service`, { max: 80 })
@@ -296,15 +307,15 @@ function cleanLines(db: Database, user: SessionUser, input: unknown): CleanLine[
         `${name}: discount of ${formatRupees(amounts.discountPaise)} is more than the ${rules.maxDiscountBp / 100}% reception can give. Ask the administrator.`
       )
     }
-    return { serviceId: svc.id, name, category: svc.category, purpose, sac, qty, unitPricePaise, discount, taxRateBp }
+    return { serviceId: svc.id, name, area: area?.name ?? null, category: svc.category, purpose, sac, qty, unitPricePaise, discount, taxRateBp }
   })
 }
 
 function insertLines(db: Database, user: SessionUser, apptId: number, lines: CleanLine[], performed: boolean): void {
   const insert = db.prepare(
-    `INSERT INTO appointment_items (appointment_id, service_id, name_snapshot, category, purpose, sac_snapshot, qty, unit_price_paise,
+    `INSERT INTO appointment_items (appointment_id, service_id, name_snapshot, area, category, purpose, sac_snapshot, qty, unit_price_paise,
        gross_paise, discount_type, discount_value, discount_paise, taxable_paise, tax_rate_bp, cgst_paise, sgst_paise, total_paise, performed, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
   for (const l of lines) {
     const a = computeLine({ unitPricePaise: l.unitPricePaise, qty: l.qty, discount: l.discount, taxRateBp: l.taxRateBp })
@@ -312,6 +323,7 @@ function insertLines(db: Database, user: SessionUser, apptId: number, lines: Cle
       apptId,
       l.serviceId,
       l.name,
+      l.area,
       l.category,
       l.purpose,
       l.sac,

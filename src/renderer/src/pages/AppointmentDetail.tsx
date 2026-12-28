@@ -20,7 +20,7 @@ import { formatDateTime, formatRupees, formatTime, GENDER_LABEL, longDate } from
 import { initials, PageHeader, StatusBadge } from '../components/ui'
 import { BillDialog } from '../components/BillDialog'
 import { SlotPicker } from '../components/SlotPicker'
-import { draftFromLine, toLineInputs, VisitLinesEditor, type DraftLine } from '../components/VisitLinesEditor'
+import { areaMissing, draftFromLine, toLineInputs, VisitLinesEditor, type DraftLine } from '../components/VisitLinesEditor'
 
 const ACTION_BUTTON: Record<Exclude<StatusAction, 'cancel'>, { label: string; icon: typeof IconCheck; variant: string; color?: string }> = {
   check_in: { label: 'Check in', icon: IconDoorEnter, variant: 'filled' },
@@ -357,7 +357,7 @@ function ServicesDialog({ appt, options, onClose, onDone }: { appt: Detail; opti
           <Button variant="default" onClick={onClose}>
             Close
           </Button>
-          <Button loading={saving} disabled={!lines.some((l) => l.serviceId)} onClick={() => void save()}>
+          <Button loading={saving} disabled={!lines.some((l) => l.serviceId) || areaMissing(lines, options.services)} onClick={() => void save()}>
             Save services
           </Button>
         </Group>

@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
-import { IconPlus, IconSearch } from '@tabler/icons-react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
+import { ActionIcon, Alert, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, Stack, Switch, Table, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { IconChevronDown, IconChevronRight, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react'
 import type { ServiceItem } from '@shared/appointments'
 import { call, errorMessage } from '../api'
 import { formatRupees } from '../format'
@@ -10,6 +10,12 @@ import { PageHeader } from '../components/ui'
 const needsPrice = (s: ServiceItem) => !s.active && s.pricePaise === 0
 const needsGst = (s: ServiceItem) => needsPrice(s) && !s.hsn
 
+function priceRange(s: ServiceItem): string {
+  const prices = s.areas.map((a) => a.pricePaise)
+  const [low, high] = [Math.min(...prices), Math.max(...prices)]
+  return low === high ? formatRupees(low) : `${formatRupees(low)} – ${formatRupees(high)}`
+}
+
 export function Services() {
   const [services, setServices] = useState<ServiceItem[]>([])
   const [query, setQuery] = useState('')
@@ -18,6 +24,7 @@ export function Services() {
   useEffect(() => {
     call('services:list').then(setServices, (e) => setError(errorMessage(e)))
   }, [])
+  const [openId, setOpenId] = useState<number | null>(null)
   const q = query.trim().toLowerCase()
   const shown = services.filter((s) => s.name.toLowerCase().includes(q) || s.hsn?.startsWith(q))
 
@@ -49,23 +56,59 @@ export function Services() {
           </Table.Thead>
           <Table.Tbody>
             {shown.map((s) => (
-              <Table.Tr key={s.id} opacity={s.active || needsPrice(s) ? 1 : 0.5}>
+              <Fragment key={s.id}>
+              <Table.Tr
+                opacity={s.active || needsPrice(s) ? 1 : 0.5}
+                style={s.areas.length ? { cursor: 'pointer' } : undefined}
+                onClick={s.areas.length ? () => setOpenId(openId === s.id ? null : s.id) : undefined}
+              >
                 <Table.Td>
-                  <Text span fw={600}>
-                    {s.name}
-                  </Text>{' '}
-                  {!s.active && <Badge variant="light" color={needsPrice(s) ? 'orange' : 'gray'}>{needsPrice(s) ? 'Needs price' : 'Not offered'}</Badge>}
+                  {s.areas.length > 0 ? (
+                    // The row handles the click; the button makes it work from the keyboard too.
+                    <UnstyledButton component="button" aria-expanded={openId === s.id} style={{ font: 'inherit' }}>
+                      <Text span fw={600}>
+                        {s.name}
+                      </Text>{' '}
+                      <Text span size="sm" c="dimmed">
+                        {s.areas.length} prices{' '}
+                        {openId === s.id ? <IconChevronDown size={16} style={{ verticalAlign: 'middle' }} /> : <IconChevronRight size={16} style={{ verticalAlign: 'middle' }} />}
+                      </Text>
+                    </UnstyledButton>
+                  ) : (
+                    <Text span fw={600}>
+                      {s.name}
+                    </Text>
+                  )}{' '}
+                  {!s.active && <Badge variant="light" color={needsPrice(s) ? 'orange' : 'gray'}>{!needsPrice(s) ? 'Not offered' : s.areas.length ? 'Needs GST' : 'Needs price'}</Badge>}
                 </Table.Td>
                 <Table.Td>{s.category === 'consultation' ? 'Consultation' : 'Procedure'}</Table.Td>
                 <Table.Td>{s.hsn ?? '—'}</Table.Td>
                 <Table.Td ta="right" className="nowrap">{needsGst(s) ? 'Not set' : s.taxRateBp ? `${s.taxRateBp / 100}%` : 'None'}</Table.Td>
-                <Table.Td ta="right" className="nowrap">{needsPrice(s) ? 'Not set' : formatRupees(s.pricePaise)}</Table.Td>
+                <Table.Td ta="right" className="nowrap">{s.areas.length ? priceRange(s) : needsPrice(s) ? 'Not set' : formatRupees(s.pricePaise)}</Table.Td>
                 <Table.Td ta="right">
-                  <Button size="xs" variant="default" onClick={() => setEditing(s)}>
+                  <Button size="xs" variant="default" onClick={(e) => {
+                      e.stopPropagation()
+                      setEditing(s)
+                    }}
+                  >
                     Edit
                   </Button>
                 </Table.Td>
               </Table.Tr>
+              {openId === s.id &&
+                s.areas.map((a) => (
+                  <Table.Tr key={a.name} bg="gray.0">
+                    <Table.Td colSpan={4} pl={48}>
+                      {a.name}
+                    </Table.Td>
+                    <Table.Td ta="right" className="nowrap">
+                      {formatRupees(a.pricePaise)}
+                      {a.unit && ' each'}
+                    </Table.Td>
+                    <Table.Td />
+                  </Table.Tr>
+                ))}
+              </Fragment>
             ))}
           </Table.Tbody>
         </Table>
@@ -75,7 +118,7 @@ export function Services() {
           </Text>
         )}
       </Card>
-      <Modal opened={editing !== null} onClose={() => setEditing(null)} title={<Text fw={700}>{editing === 'new' ? 'Add service' : 'Edit service'}</Text>}>
+      <Modal size="lg" opened={editing !== null} onClose={() => setEditing(null)} title={<Text fw={700}>{editing === 'new' ? 'Add service' : 'Edit service'}</Text>}>
         {editing !== null && (
           <ServiceForm
             service={editing === 'new' ? null : editing}
@@ -97,10 +140,14 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
     hsn: service?.hsn ?? '',
     price: (service && !needsPrice(service) ? service.pricePaise / 100 : '') as number | string,
     gst: (service && !needsGst(service) ? service.taxRateBp / 100 : '') as number | string,
+    areas: (service?.areas ?? []).map((a) => ({ name: a.name, price: (a.pricePaise / 100) as number | string, unit: a.unit })),
     active: !service || service.active || needsPrice(service)
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const setArea = (index: number, patch: Partial<(typeof form.areas)[number]>) =>
+    setForm({ ...form, areas: form.areas.map((a, i) => (i === index ? { ...a, ...patch } : a)) })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -114,7 +161,8 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
           hsn: form.hsn || null,
           pricePaise: Math.round(Number(form.price) * 100),
           taxRateBp: Math.round(Number(form.gst) * 100),
-          active: form.active
+          active: form.active,
+          areas: form.areas.map((a) => ({ name: a.name, pricePaise: Math.round(Number(a.price) * 100), unit: a.unit }))
         })
       )
     } catch (e) {
@@ -138,9 +186,28 @@ function ServiceForm({ service, onSaved }: { service: ServiceItem | null; onSave
         />
         <TextInput label="HSN/SAC number" description="Added to every visit and invoice with this service" inputMode="numeric" maxLength={8} value={form.hsn} onChange={(e) => setForm({ ...form, hsn: e.currentTarget.value })} />
         <Group grow align="flex-start">
-          <NumberInput label="Price (GST included)" required prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={form.price} onChange={(v) => setForm({ ...form, price: v })} />
+          {form.areas.length === 0 && <NumberInput label="Price (GST included)" required prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={form.price} onChange={(v) => setForm({ ...form, price: v })} />}
           <NumberInput label="GST" placeholder="0 if not taxed" required suffix="%" min={0} max={100} decimalScale={2} value={form.gst} onChange={(v) => setForm({ ...form, gst: v })} />
         </Group>
+        <Stack gap="xs">
+          {form.areas.length > 0 && (
+            <Text size="sm" fw={600}>
+              Types or areas, with prices (GST included)
+            </Text>
+          )}
+          {form.areas.map((a, i) => (
+            <Group key={i} gap="xs" wrap="nowrap">
+              <TextInput aria-label={`Type or area ${i + 1}`} placeholder="e.g. Upper lip" required maxLength={60} style={{ flex: 1 }} value={a.name} onChange={(e) => setArea(i, { name: e.currentTarget.value })} />
+              <NumberInput aria-label={`Price ${i + 1}`} required w={130} prefix="₹" min={0} decimalScale={2} thousandSeparator="," value={a.price} onChange={(v) => setArea(i, { price: v })} />
+              <ActionIcon variant="subtle" color="gray" aria-label={`Remove ${i + 1}`} onClick={() => setForm({ ...form, areas: form.areas.filter((_, x) => x !== i) })}>
+                <IconTrash size={16} />
+              </ActionIcon>
+            </Group>
+          ))}
+          <Button variant="subtle" size="xs" style={{ alignSelf: 'flex-start' }} leftSection={<IconPlus size={14} />} onClick={() => setForm({ ...form, areas: [...form.areas, { name: '', price: '', unit: undefined }] })}>
+            {form.areas.length ? 'Add another' : 'Price by type or area'}
+          </Button>
+        </Stack>
         {service && <Switch label="Offered (shows when booking)" checked={form.active} onChange={(e) => setForm({ ...form, active: e.currentTarget.checked })} />}
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">

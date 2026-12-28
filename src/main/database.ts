@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { openDatabase, type Database } from './db/open'
 import { migrate } from './db/migrate'
 import { generateRecoveryKey, loadProtectedKey, saveProtectedKey } from './db/keys'
-import { addClinicList, ensureOtherServices } from './services/catalog'
+import { addAreaPrices, addClinicList, ensureOtherServices } from './services/catalog'
 import { DEV_DB_KEY, DEV_DB_RELATIVE_PATH } from './dev'
 
 export class MissingKeyError extends Error {
@@ -25,6 +25,13 @@ export interface OpenedDatabase {
   key: string
 }
 
+function prepare(db: Database): void {
+  migrate(db)
+  ensureOtherServices(db)
+  addClinicList(db)
+  addAreaPrices(db)
+}
+
 /**
  * Development: the synthetic database in dev-data/ with the public dev key. Set CLINIC_DEV_DB
  * (e.g. dev-data/fresh.db) to try first-run setup on an empty file.
@@ -37,9 +44,7 @@ export function openClinicDatabase(): OpenedDatabase {
     if (!relative.startsWith('dev-data/')) throw new Error('CLINIC_DEV_DB must be inside dev-data/')
     const file = resolve(app.getAppPath(), relative)
     const db = openDatabase(file, DEV_DB_KEY)
-    migrate(db)
-    ensureOtherServices(db)
-    addClinicList(db)
+    prepare(db)
     // Development databases only ever hold invented patients.
     db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('synthetic_data', 'true')").run()
     return { db, file, key: DEV_DB_KEY }
@@ -54,9 +59,7 @@ export function openClinicDatabase(): OpenedDatabase {
       renameSync(`${file}.new`, file) // a copy cut short is never mistaken for the database
     }
     const db = openDatabase(file, DEV_DB_KEY)
-    migrate(db)
-    ensureOtherServices(db)
-    addClinicList(db)
+    prepare(db)
     return { db, file, key: DEV_DB_KEY }
   }
   const keyFile = join(dataDir, 'key.bin')
@@ -67,8 +70,6 @@ export function openClinicDatabase(): OpenedDatabase {
     saveProtectedKey(keyFile, key, safeStorage)
   }
   const db = openDatabase(file, key)
-  migrate(db)
-  ensureOtherServices(db)
-  addClinicList(db)
+  prepare(db)
   return { db, file, key }
 }

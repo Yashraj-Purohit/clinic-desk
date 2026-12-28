@@ -34,6 +34,14 @@ export interface DaySchedule {
   counts: Record<AppointmentStatus, number>
 }
 
+/** A body area with its own price, e.g. for laser hair reduction. */
+export interface ServiceArea {
+  name: string
+  pricePaise: number
+  /** Priced per piece: what the desk counts, e.g. "warts". The count is the line's quantity. */
+  unit?: string
+}
+
 export interface ServiceOption {
   id: number
   category: 'consultation' | 'procedure'
@@ -42,6 +50,8 @@ export interface ServiceOption {
   taxRateBp: number
   isOther: boolean
   hsn: string | null
+  /** Empty when the service has one price. */
+  areas: ServiceArea[]
 }
 
 export interface DoctorOption {
@@ -81,6 +91,8 @@ export interface ServiceItem {
   pricePaise: number
   taxRateBp: number
   active: boolean
+  /** When filled, these prices are used and `pricePaise` is the lowest of them. */
+  areas: ServiceArea[]
 }
 
 /** One service on a visit, as the form sends it. */
@@ -88,6 +100,8 @@ export interface VisitLineInput {
   serviceId: number
   qty: number
   discount: { type: 'pct'; bp: number } | { type: 'flat'; paise: number } | null
+  /** Name of the area, for a service priced by area. */
+  area?: string | null
   /** Only for "Other": everything is typed in. */
   name?: string
   pricePaise?: number
@@ -109,7 +123,9 @@ export interface BookingInput {
 export interface VisitLine {
   id: number
   serviceId: number | null
+  /** Includes the area, if there is one. */
   name: string
+  area: string | null
   hsn: string | null
   category: 'consultation' | 'procedure'
   qty: number

@@ -8,6 +8,7 @@ import { formatRupees } from '../format'
 export interface DraftLine {
   key: number
   serviceId: string | null
+  area: string | null
   qty: number
   discountMode: 'none' | 'pct' | 'flat'
   discountValue: number
@@ -19,13 +20,14 @@ export interface DraftLine {
 
 let nextKey = 1
 export function emptyLine(serviceId: number | null = null): DraftLine {
-  return { key: nextKey++, serviceId: serviceId ? String(serviceId) : null, qty: 1, discountMode: 'none', discountValue: 0, name: '', hsn: '', priceRupees: 0, gstPercent: 0 }
+  return { key: nextKey++, serviceId: serviceId ? String(serviceId) : null, area: null, qty: 1, discountMode: 'none', discountValue: 0, name: '', hsn: '', priceRupees: 0, gstPercent: 0 }
 }
 
-export function draftFromLine(l: { serviceId: number | null; qty: number; discountType: 'pct' | 'flat' | null; discountValue: number | null; name: string; hsn: string | null; unitPricePaise: number; taxRateBp: number }): DraftLine {
+export function draftFromLine(l: { serviceId: number | null; area: string | null; qty: number; discountType: 'pct' | 'flat' | null; discountValue: number | null; name: string; hsn: string | null; unitPricePaise: number; taxRateBp: number }): DraftLine {
   return {
     key: nextKey++,
     serviceId: l.serviceId ? String(l.serviceId) : null,
+    area: l.area,
     qty: l.qty,
     discountMode: l.discountType ?? 'none',
     discountValue: l.discountType === 'pct' ? (l.discountValue ?? 0) / 100 : (l.discountValue ?? 0) / 100,
@@ -43,6 +45,7 @@ export function toLineInputs(lines: DraftLine[]): VisitLineInput[] {
     .filter((l) => l.serviceId)
     .map((l) => ({
       serviceId: Number(l.serviceId),
+      area: l.area,
       qty: l.qty,
       discount:
         l.discountMode === 'pct' ? { type: 'pct', bp: Math.round(l.discountValue * 100) } : l.discountMode === 'flat' ? { type: 'flat', paise: toPaise(l.discountValue) } : null,
@@ -53,11 +56,23 @@ export function toLineInputs(lines: DraftLine[]): VisitLineInput[] {
     }))
 }
 
+const areaOf = (line: DraftLine, service: ServiceOption) => service.areas.find((a) => a.name === line.area)
+
+/** True while a service priced by area has no area chosen. */
+export function areaMissing(lines: DraftLine[], services: ServiceOption[]): boolean {
+  return lines.some((l) => {
+    const s = services.find((x) => String(x.id) === l.serviceId)
+    return !!s?.areas.length && !areaOf(l, s)
+  })
+}
+
 /** Preview amounts for a line, or an error message. The main process recalculates on save. */
 function preview(line: DraftLine, service: ServiceOption | undefined, rules: BillingRules): { total: number; discount: number; tax: number } | string | null {
   if (!service) return null
+  const area = areaOf(line, service)
+  if (service.areas.length && !area) return null
   try {
-    const price = service.isOther ? toPaise(line.priceRupees) : service.pricePaise
+    const price = service.isOther ? toPaise(line.priceRupees) : (area?.pricePaise ?? service.pricePaise)
     const discount =
       line.discountMode === 'pct' ? { type: 'pct' as const, bp: Math.round(line.discountValue * 100) } : line.discountMode === 'flat' ? { type: 'flat' as const, paise: toPaise(line.discountValue) } : null
     const a = computeLine({ unitPricePaise: price, qty: line.qty || 1, discount, taxRateBp: service.isOther ? Math.round(line.gstPercent * 100) : service.taxRateBp })
@@ -86,13 +101,14 @@ export function VisitLinesEditor({
     group: category === 'consultation' ? 'Consultations' : 'Procedures',
     items: services
       .filter((s) => s.category === category && (rules.otherAllowed || !s.isOther))
-      .map((s) => ({ value: String(s.id), label: s.isOther ? `Other ${category}…` : `${s.name} · ${formatRupees(s.pricePaise)}` }))
+      .map((s) => ({ value: String(s.id), label: s.isOther ? `Other ${category}…` : `${s.name} · ${s.areas.length ? 'from ' : ''}${formatRupees(s.pricePaise)}` }))
   }))
   const set = (key: number, patch: Partial<DraftLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
   let grand = 0
   const rows = lines.map((line) => {
     const svc = line.serviceId ? byId.get(line.serviceId) : undefined
+    const unit = svc && areaOf(line, svc)?.unit
     const p = preview(line, svc, rules)
     if (p && typeof p !== 'string') grand += p.total
     return (
@@ -104,11 +120,23 @@ export function VisitLinesEditor({
               placeholder="Choose a service"
               data={choices}
               value={line.serviceId}
-              onChange={(v) => set(line.key, { serviceId: v })}
+              onChange={(v) => set(line.key, { serviceId: v, area: null, qty: 1 })}
               searchable
               nothingFoundMessage="No service by that name"
               maxDropdownHeight={320}
             />
+            {svc && svc.areas.length > 0 && (
+              <Select
+                aria-label="Type or area"
+                placeholder="Choose the type or area"
+                data={svc.areas.map((a) => ({ value: a.name, label: `${a.name} · ${formatRupees(a.pricePaise)}${a.unit ? ' each' : ''}` }))}
+                value={areaOf(line, svc)?.name ?? null}
+                onChange={(v) => set(line.key, { area: v, qty: 1 })}
+                allowDeselect={false}
+                maxDropdownHeight={400}
+              />
+            )}
+            {unit && <NumberInput label={`Number of ${unit}`} min={1} max={999} allowDecimal={false} value={line.qty} onChange={(v) => set(line.key, { qty: Number(v) || 1 })} />}
             {svc && !svc.isOther && (
               <Text size="xs" c="dimmed">
                 {svc.hsn ? `HSN/SAC ${svc.hsn}` : 'No HSN/SAC number yet. The administrator can add it in Services & prices.'}
@@ -127,7 +155,13 @@ export function VisitLinesEditor({
           </Stack>
         </Table.Td>
         <Table.Td w={84}>
-          <NumberInput aria-label="Quantity" min={1} max={999} allowDecimal={false} value={line.qty} onChange={(v) => set(line.key, { qty: Number(v) || 1 })} />
+          {unit ? (
+            <Text pt={8} ta="center">
+              {line.qty}
+            </Text>
+          ) : (
+            <NumberInput aria-label="Quantity" min={1} max={999} allowDecimal={false} value={line.qty} onChange={(v) => set(line.key, { qty: Number(v) || 1 })} />
+          )}
         </Table.Td>
         <Table.Td w={230}>
           <Group gap={6} wrap="nowrap">

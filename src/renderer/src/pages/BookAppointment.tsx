@@ -9,7 +9,7 @@ import { formatDateTime } from '../format'
 import { PageHeader } from '../components/ui'
 import { PatientPicker, toPicked, type PickedPatient } from '../components/PatientPicker'
 import { SlotPicker } from '../components/SlotPicker'
-import { emptyLine, toLineInputs, VisitLinesEditor, type DraftLine } from '../components/VisitLinesEditor'
+import { areaMissing, emptyLine, toLineInputs, VisitLinesEditor, type DraftLine } from '../components/VisitLinesEditor'
 
 const DURATIONS = [10, 15, 20, 30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`.replace('1.5 hours', '1½ hours') }))
 
@@ -53,7 +53,7 @@ export function BookAppointment() {
     if (pid) call('patients:get', pid).then((p) => setPatient(toPicked(p)), () => undefined)
   }, [params])
 
-  const missing = !patient ? 'Choose the patient' : !time ? 'Choose a time' : !doctorId ? 'Choose the doctor' : !lines.some((l) => l.serviceId) ? 'Choose at least one service' : null
+  const missing = !patient ? 'Choose the patient' : !time ? 'Choose a time' : !doctorId ? 'Choose the doctor' : !lines.some((l) => l.serviceId) ? 'Choose at least one service' : areaMissing(lines, options?.services ?? []) ? 'Choose the type or area' : null
 
   async function save(confirmedSameDay: boolean) {
     if (!patient || !time || !doctorId) return
