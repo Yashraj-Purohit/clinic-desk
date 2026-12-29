@@ -4,10 +4,11 @@ import { writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isTestCopy, openClinicDatabase } from './database'
-import { registerIpc } from './ipc'
+import { registerIpc, registerRecoveryIpc } from './ipc'
+import { Backups } from './services/backup'
 import { Session } from './session'
 import { startAutoUpdates } from './updater'
-import type { Database } from './db/open'
+import type { OpenedDatabase } from './database'
 
 log.initialize()
 log.info(`Clinic Desk ${app.getVersion()} starting`)
@@ -24,7 +25,9 @@ function isAppUrl(url: string): boolean {
 if (!app.isPackaged && process.env.CLINIC_BACKGROUND && process.platform === 'darwin') app.setActivationPolicy('accessory')
 
 let mainWindow: BrowserWindow | null = null
-let db: Database | null = null
+let backups: Backups | null = null
+let installUpdate: (() => boolean) | null = null
+let closing = false
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -98,11 +101,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
 
-    let key: string
+    let opened: OpenedDatabase
     try {
-      const opened = openClinicDatabase()
-      db = opened.db
-      key = opened.key
+      opened = openClinicDatabase()
       log.info(`Data file: ${opened.file}`)
     } catch (error) {
       log.error('Could not open the clinic data', error)
@@ -114,22 +115,46 @@ if (!app.requestSingleInstanceLock()) {
       return
     }
 
+    backups = new Backups({
+      ...opened,
+      folderName: isTestCopy ? 'Clinic Desk Test Backups' : 'Clinic Desk Backups',
+      onError: (message, error) => log.error(message, error),
+      restart: () =>
+        setTimeout(() => {
+          if (!process.env.CLINIC_BACKGROUND) app.relaunch()
+          app.exit(0)
+        }, 2500) // long enough to read that it worked
+    })
     // The desk locks after 20 minutes with nothing done; sign in again to continue.
-    registerIpc({ db, session: new Session(20 * 60 * 1000), recoveryKey: key, isAppUrl })
+    const desk = { session: new Session(20 * 60 * 1000), backups, isAppUrl }
+    if (opened.db && opened.key) registerIpc({ ...desk, db: opened.db, recoveryKey: opened.key })
+    else {
+      log.error('Could not open the clinic data; offering to restore', opened.problem)
+      registerRecoveryIpc({ ...desk, problem: opened.problem instanceof Error ? opened.problem.message : String(opened.problem) })
+    }
     createWindow()
+    // Soon after opening, so a USB drive plugged in overnight catches up; then it decides for itself what is due.
+    setTimeout(() => void backups?.run('timer'), 15_000)
+    setInterval(() => void backups?.run('timer'), 15 * 60 * 1000)
+    app.on('will-quit', () => {
+      if (opened.db?.open) opened.db.close()
+    })
 
     if (isTestCopy) return // no updates and no opening with Windows on a tester's own PC
     if (app.isPackaged && process.platform === 'win32') {
       app.setLoginItemSettings({ openAtLogin: true })
     }
-    startAutoUpdates(async () => {
-      // Phase 1: take an encrypted backup here before every update.
-      db?.pragma('wal_checkpoint(TRUNCATE)')
-    })
+    installUpdate = startAutoUpdates()
   })
 
   app.on('window-all-closed', () => app.quit())
-  app.on('will-quit', () => {
-    if (db?.open) db.close()
+  // Closing waits for a backup. An update is installed only once there is one.
+  app.on('before-quit', (event) => {
+    if (closing || !backups) return
+    event.preventDefault()
+    closing = true
+    void backups.run('changed').then((saved) => {
+      if (!saved || !installUpdate?.()) app.quit()
+    })
   })
 }

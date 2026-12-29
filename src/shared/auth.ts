@@ -12,6 +12,8 @@ export interface SetupStatus {
   needsAccount: boolean
   /** The recovery key has not been written down and confirmed yet. */
   recoveryKeyPending: boolean
+  /** Set when the clinic's data can't be opened: why. Only restoring is possible. */
+  cannotOpen?: string
 }
 
 export interface StaffMember {

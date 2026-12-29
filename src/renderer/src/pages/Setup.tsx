@@ -4,6 +4,7 @@ import { IconAlertTriangle, IconPrinter } from '@tabler/icons-react'
 import type { SessionUser, SetupStatus } from '@shared/auth'
 import { call, errorMessage } from '../api'
 import { PAGE_BG } from '../theme'
+import { RestorePanel } from '../components/RestorePanel'
 
 interface Props {
   status: SetupStatus
@@ -45,10 +46,32 @@ export function Setup({ status, onAccountCreated, onDone }: Props) {
   )
 }
 
+/** The clinic's data is damaged, or Windows lost its key. The data file is not touched until a restore has worked. */
+export function CannotOpen({ problem }: { problem: string }) {
+  return (
+    <Center mih="100vh" bg={PAGE_BG} p="xl">
+      <Paper withBorder shadow="sm" p={40} w={640} radius="lg">
+        <Stack gap="lg">
+          <Title order={2}>Clinic Desk can’t open the clinic’s data</Title>
+          <Text>
+            Nothing has been deleted. First close Clinic Desk, restart the PC and try again. If you still see this, call your support contact, or
+            restore the latest backup below.
+          </Text>
+          <Text size="sm" c="dimmed">
+            Reason: {problem}
+          </Text>
+          <RestorePanel hasData={false} />
+        </Stack>
+      </Paper>
+    </Center>
+  )
+}
+
 function AccountStep({ onCreated }: { onCreated(user: SessionUser): void }) {
   const [form, setForm] = useState({ clinicName: '', fullName: '', username: '', password: '', repeat: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const set = (key: keyof typeof form) => (e: { currentTarget: { value: string } }) => setForm({ ...form, [key]: e.currentTarget.value })
 
   async function submit(event: FormEvent) {
@@ -69,6 +92,21 @@ function AccountStep({ onCreated }: { onCreated(user: SessionUser): void }) {
     }
   }
 
+  if (restoring) {
+    return (
+      <Stack>
+        <Title order={4}>Restore a backup</Title>
+        <Text size="sm">Use this to move the clinic to a new PC. You need the backup, normally on the USB drive, and the printed recovery key.</Text>
+        <RestorePanel hasData={false} />
+        <Group>
+          <Button variant="subtle" onClick={() => setRestoring(false)}>
+            Set up a new clinic instead
+          </Button>
+        </Group>
+      </Stack>
+    )
+  }
+
   return (
     <form onSubmit={submit}>
       <Stack gap="md">
@@ -78,7 +116,10 @@ function AccountStep({ onCreated }: { onCreated(user: SessionUser): void }) {
         <PasswordInput label="Password" description="At least 8 characters, not only numbers" value={form.password} onChange={set('password')} required />
         <PasswordInput label="Password again" value={form.repeat} onChange={set('repeat')} required />
         {error && <Alert color="red">{error}</Alert>}
-        <Group justify="flex-end">
+        <Group justify="space-between">
+          <Button variant="subtle" onClick={() => setRestoring(true)}>
+            Moving from another PC? Restore a backup
+          </Button>
           <Button type="submit" loading={busy}>
             Next
           </Button>

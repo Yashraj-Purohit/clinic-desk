@@ -20,7 +20,8 @@ git push --follow-tags     # GitHub Actions builds the installer and publishes i
 ```
 
 The clinic PC downloads the update in the background and installs it when the app is next
-closed (normally after clinic hours). From phase 1 the app takes an encrypted backup first.
+closed (normally after clinic hours). The app takes an encrypted backup first;
+if that fails, the update waits.
 
 ## First install at the clinic
 
@@ -29,6 +30,11 @@ closed (normally after clinic hours). From phase 1 the app takes an encrypted ba
    choose **More info → Run anyway**. This happens only once.
 3. On first start the app shows the **recovery key**. Write it down twice; keep one copy away
    from the clinic. Without it, backups can't be opened on another PC.
+4. Plug in a USB drive kept for backups and choose it under **Admin → Backups**. Then restore one
+   backup, before any real patients are entered, to see that it works on that PC.
+
+To move to a new PC: install, and on the first screen choose **Moving from another PC? Restore a
+backup**. It needs the backup from the USB drive and the printed recovery key.
 
 ## Building locally (testing only)
 

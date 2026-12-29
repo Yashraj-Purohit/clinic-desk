@@ -3,6 +3,7 @@ import { AppShell, Avatar, Box, Divider, Group, Menu, Modal, NavLink, Text, Unst
 import {
   IconCalendarEvent,
   IconCheck,
+  IconDatabaseExport,
   IconChevronDown,
   IconKey,
   IconLayoutNavbar,
@@ -33,6 +34,8 @@ import { InvoicePage } from './pages/InvoicePage'
 import { ClosingReportPage } from './pages/ClosingReportPage'
 import { Services } from './pages/Services'
 import { ClinicSettingsPage } from './pages/ClinicSettingsPage'
+import { BackupsPage } from './pages/BackupsPage'
+import { BackupWarning } from './components/BackupWarning'
 import { ChangePassword } from './components/ChangePassword'
 import { HeaderSearch } from './components/HeaderSearch'
 import { initials } from './components/ui'
@@ -55,6 +58,7 @@ const DESK: Section[] = [
 const ADMIN: Section[] = [
   { path: '/services', label: 'Services & prices', icon: IconListDetails },
   { path: '/staff', label: 'Staff', icon: IconUserCog },
+  { path: '/backups', label: 'Backups', icon: IconDatabaseExport },
   { path: '/settings', label: 'Settings', icon: IconSettings }
 ]
 
@@ -231,6 +235,7 @@ export function App() {
 
       <AppShell.Main bg={PAGE_BG} mih="100vh">
         <Box maw={1240} mx="auto">
+          <BackupWarning />
           <Routes>
             <Route path="/" element={<Today />} />
             <Route path="/patients" element={<Patients />} />
@@ -244,6 +249,7 @@ export function App() {
             {isAdmin && <Route path="/staff" element={<Staff />} />}
             {isAdmin && <Route path="/services" element={<Services />} />}
             {isAdmin && <Route path="/settings" element={<ClinicSettingsPage />} />}
+            {isAdmin && <Route path="/backups" element={<BackupsPage />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Box>

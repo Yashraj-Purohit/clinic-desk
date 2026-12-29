@@ -5,19 +5,21 @@
  *   npm run e2e        # builds first
  */
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright-core'
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DEV_DB_KEY } from '../src/main/dev'
 import { addDays, istDate } from '../src/shared/dates'
 
-const OUT = resolve('out/e2e')
+/** Optional: 'main' or 'backups', to run the two at the same time. Each has its own app profile. */
+const part = process.argv[2]
+const OUT = resolve('out/e2e', part ?? '')
 mkdirSync(OUT, { recursive: true })
 let step = 0
 let failures = 0
 
 async function launch(dbRelative: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: ['.'],
+    args: ['.', `--user-data-dir=${resolve('out/e2e-profile', part ?? 'all')}`],
     env: { ...process.env, CLINIC_DEV_DB: dbRelative, CLINIC_BACKGROUND: '1', ELECTRON_RENDERER_URL: '' }
   })
   const page = await app.firstWindow()
@@ -44,13 +46,15 @@ async function check(label: string, fn: () => Promise<unknown>): Promise<void> {
 
 function freshDb(name: string): string {
   const rel = `dev-data/${name}`
+  rmSync(rel.replace('.db', '-backups'), { recursive: true, force: true })
+  for (const f of readdirSync('dev-data')) if (f.startsWith(`${name.replace('.db', '')}-before-restore-`)) rmSync(`dev-data/${f}`)
   for (const suffix of ['', '-wal', '-shm']) if (existsSync(rel + suffix)) rmSync(rel + suffix)
   return rel
 }
 
 // 1. First run on an empty database ----------------------------------------------------------
 console.log('First-run setup')
-{
+if (part !== 'backups') {
   const { app, page } = await launch(freshDb('e2e-setup.db'))
   await check('setup screen appears', () => page.getByText('Welcome to Clinic Desk').waitFor())
   await page.getByLabel('Clinic name').fill('Sample Skin Clinic')
@@ -191,7 +195,7 @@ console.log('First-run setup')
 
 // 2. The seeded synthetic database --------------------------------------------------------------
 console.log('Seeded data')
-{
+if (part !== 'backups') {
   // Work on a copy so the bookings made here don't end up in the everyday dev database.
   const copy = freshDb('e2e-seeded.db')
   for (const suffix of ['', '-wal', '-shm']) if (existsSync(`dev-data/clinic-dev.db${suffix}`)) copyFileSync(`dev-data/clinic-dev.db${suffix}`, copy + suffix)
@@ -445,6 +449,115 @@ console.log('Seeded data')
   await page.getByRole('button', { name: 'Save' }).click()
   await check('clinic details saved', () => page.getByText('Saved.').waitFor())
   await shot(page, 'settings')
+  await app.close()
+}
+
+// 4. Backups: a USB drive, a real restore, a new PC and damaged data ------------------------------
+console.log('Backups')
+if (part !== 'main') {
+  const DB = freshDb('e2e-backup.db')
+  const usb = resolve(OUT, 'usb')
+  rmSync(usb, { recursive: true, force: true })
+  mkdirSync(usb, { recursive: true })
+  const pickPath = (app: ElectronApplication, path: string) =>
+    app.evaluate(({ dialog }, p) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [p] })) as unknown as typeof dialog.showOpenDialog
+    }, path)
+  const signIn = async (page: Page) => {
+    await page.getByLabel('User name').fill('admin')
+    await page.getByLabel(/^Password/).fill('admin-pass-1')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+  }
+  const addPatient = async (page: Page, name: string, mobile: string) => {
+    await page.evaluate(
+      async ([fullName, mobile]) => {
+        const r = await (window as unknown as { clinic: { invoke(...a: unknown[]): Promise<{ ok: boolean; message?: string }> } }).clinic.invoke('patients:create', { fullName, gender: 'female', dob: null, age: 30, mobile, email: null, whatsappConsent: false, smsConsent: false }, true)
+        if (!r.ok) throw new Error(r.message)
+      },
+      [name, mobile]
+    )
+  }
+  let { app, page } = await launch(DB)
+  await page.getByLabel('Clinic name').fill('Backup Clinic')
+  await page.getByLabel('Your name').fill('Sample Admin')
+  await page.getByLabel('User name').fill('admin')
+  await page.getByLabel(/^Password(?! again)/).fill('admin-pass-1')
+  await page.getByLabel('Password again').fill('admin-pass-1')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('Type the key from your paper copy').fill(DEV_DB_KEY)
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await check('the desk is told backups are only on this PC', () => page.getByText('Backups are only on this PC.').waitFor())
+  await shot(page, 'backup-warning')
+  await addPatient(page, 'Before Backup', '5000000001')
+  await page.getByRole('navigation').getByText('Backups', { exact: true }).click()
+  await page.getByText('Not set up.').waitFor()
+  await pickPath(app, usb)
+  await page.getByRole('button', { name: 'Choose the drive' }).click()
+  await check('choosing the drive copies a backup to it', async () => {
+    await page.getByText('Connected:').waitFor()
+    if (readdirSync(resolve(usb, 'Clinic Desk Backups')).length !== 1) throw new Error('No backup on the drive')
+  })
+  await check('the warning is gone', async () => {
+    if (await page.getByText('Backups are only on this PC.').count()) throw new Error('Still shown')
+  })
+  await shot(page, 'backups')
+  const onDrive = resolve(usb, 'Clinic Desk Backups', readdirSync(resolve(usb, 'Clinic Desk Backups'))[0])
+  await addPatient(page, 'After Backup', '5000000002')
+  const closed = app.waitForEvent('close')
+  await page.getByRole('row', { name: /This PC and backup drive/ }).getByRole('button', { name: 'Restore' }).click()
+  await shot(page, 'restore-confirm')
+  await page.getByRole('button', { name: 'Restore this backup' }).click()
+  await check('restoring says it worked, then closes the app', async () => {
+    await page.getByText('will open again by itself').waitFor()
+    await closed
+  })
+  ;({ app, page } = await launch(DB))
+  await signIn(page)
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await check('the restored data is the backup’s', async () => {
+    await page.getByText('Before Backup').waitFor()
+    if (await page.getByText('After Backup').count()) throw new Error('A patient from after the backup is still there')
+  })
+  await page.getByRole('navigation').getByText('Backups', { exact: true }).click()
+  await check('the data from before the restore can still be restored', () => page.getByRole('button', { name: 'Restore', exact: true }).nth(1).waitFor())
+  await addPatient(page, 'Closing Time', '5000000003')
+  const had = readdirSync('dev-data/e2e-backup-backups').length
+  await app.close()
+  await check('closing the app takes a backup, on the drive too', async () => {
+    if (readdirSync('dev-data/e2e-backup-backups').length !== had + 1) throw new Error('No new backup')
+    const newest = readdirSync('dev-data/e2e-backup-backups').sort().at(-1)!
+    if (!existsSync(resolve(usb, 'Clinic Desk Backups', newest))) throw new Error('Not on the drive')
+  })
+
+  // Damaged data: the app offers to restore instead of refusing to open
+  writeFileSync(DB, Buffer.alloc(50000, 7))
+  ;({ app, page } = await launch(DB))
+  await check('damaged data offers a restore', () => page.getByText('can’t open the clinic’s data').waitFor())
+  await shot(page, 'cannot-open')
+  const closed2 = app.waitForEvent('close')
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Restore this backup' }).click()
+  await closed2
+  ;({ app, page } = await launch(DB))
+  await signIn(page)
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await check('and everything up to closing time is back', () => page.getByText('Closing Time').waitFor())
+  await app.close()
+
+  // A new PC: restore from the drive before any account exists
+  const NEW = freshDb('e2e-newpc.db')
+  ;({ app, page } = await launch(NEW))
+  await page.getByRole('button', { name: /Moving from another PC/ }).click()
+  await pickPath(app, onDrive)
+  await page.getByRole('button', { name: 'Choose a backup file' }).click()
+  await shot(page, 'restore-new-pc')
+  const closed3 = app.waitForEvent('close')
+  await page.getByRole('button', { name: 'Restore this backup' }).click()
+  await closed3
+  ;({ app, page } = await launch(NEW))
+  await signIn(page)
+  await page.getByRole('navigation').getByText('Patients', { exact: true }).click()
+  await check('a new PC opens with the clinic’s data', () => page.getByText('Before Backup').waitFor())
   await app.close()
 }
 

@@ -5,6 +5,7 @@
 import type { SessionUser, SetupStatus, StaffMember } from './auth'
 import type { PatientDetail, PatientInput, PatientSummary } from './patients'
 import type { ClinicSettings, InvoiceDetail, InvoiceSummary, PaymentInput } from './billing'
+import type { BackupFile, BackupStatus } from './backups'
 import type { ClosingReport } from './reports'
 import type { AppointmentDetail, BookingInput, BookingOptions, DayAppointment, DaySchedule, ServiceItem, StatusAction, VisitLineInput } from './appointments'
 
@@ -83,6 +84,14 @@ export interface Channels {
   'services:save': { args: [id: number | null, input: Omit<ServiceItem, 'id'>]; result: ServiceItem[] }
   'settings:clinic': { args: []; result: ClinicSettings }
   'settings:saveClinic': { args: [input: Omit<ClinicSettings, 'numberingStarted'>]; result: ClinicSettings }
+  'backups:status': { args: []; result: BackupStatus }
+  'backups:run': { args: []; result: BackupStatus }
+  /** Asks for the USB drive. Unchanged if the person closed the dialog. */
+  'backups:chooseFolder': { args: []; result: BackupStatus }
+  'backups:list': { args: []; result: BackupFile[] }
+  'backups:pick': { args: []; result: BackupFile | null }
+  /** On success the app closes and opens again. */
+  'backups:restore': { args: [id: string, recoveryKey: string | null]; result: null }
 }
 
 export type Channel = keyof Channels
@@ -125,7 +134,13 @@ export const CHANNELS: readonly Channel[] = [
   'services:list',
   'services:save',
   'settings:clinic',
-  'settings:saveClinic'
+  'settings:saveClinic',
+  'backups:status',
+  'backups:run',
+  'backups:chooseFolder',
+  'backups:list',
+  'backups:pick',
+  'backups:restore'
 ]
 
 /** What the preload script exposes as `window.clinic`. */

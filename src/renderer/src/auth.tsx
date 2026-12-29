@@ -4,7 +4,7 @@ import { IconAlertTriangle } from '@tabler/icons-react'
 import type { SessionUser, SetupStatus } from '@shared/auth'
 import { call, errorMessage, hasBridge, onSignedOut } from './api'
 import { Login } from './pages/Login'
-import { Setup } from './pages/Setup'
+import { CannotOpen, Setup } from './pages/Setup'
 
 interface AuthState {
   user: SessionUser
@@ -74,6 +74,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </Center>
     )
   }
+  if (setup?.cannotOpen) return <CannotOpen problem={setup.cannotOpen} />
   if (setup && (setup.needsAccount || (setup.recoveryKeyPending && user?.role === 'admin'))) {
     return (
       <Setup
