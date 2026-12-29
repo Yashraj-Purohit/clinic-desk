@@ -81,7 +81,7 @@ it('backs up encrypted, only when something changed, every two hours or on closi
 
 it('copies to the USB drive, catches up when it is plugged in again, and warns when it is late', async () => {
   const b = make({ db: clinic() })
-  expect(b.status().warning).toMatch(/only on this PC/)
+  expect(b.status()).toMatchObject({ folder: null, warning: null })
   const s = await b.setFolder(user, usb)
   const folder = join(usb, 'Clinic Desk Backups')
   expect(s).toMatchObject({ folder, folderConnected: true, sameDisk: true, warning: null })
@@ -104,7 +104,7 @@ it('says so when a backup fails, and recovers', async () => {
   expect(b.status().warning).toMatch(/last backup failed/)
   rmSync(b.localDir)
   expect(await b.run('timer')).toBe(true)
-  expect(b.status().warning).not.toMatch(/failed/)
+  expect(b.status().warning).toBeNull()
 })
 
 it('keeps every backup for 3 days, then one a day for 60 days, and leaves other files alone', async () => {
@@ -187,7 +187,12 @@ it('moves to a new PC with the printed key, and takes that key over', async () =
 })
 
 it('opens data whose key Windows has lost, with the printed key', async () => {
-  clinic() // left open, so part of it is still in the -wal file
+  // As a power cut leaves it: closed by nobody, with part of it still in the -wal file.
+  const d = clinic()
+  const files = ['clinic.db', 'clinic.db-wal'].map((name) => [join(dir, name), readFileSync(join(dir, name))] as const)
+  expect(files[1][1].length).toBeGreaterThan(0)
+  d.close()
+  files.forEach(([file, bytes]) => writeFileSync(file, bytes))
   const keyFile = join(dir, 'key.bin')
   const b = make({ key: null, protectedKey: { file: keyFile, save: (k) => writeFileSync(keyFile, k) } })
   expect(b.list()).toEqual([{ id: 'current', takenAt: null, label: 'The clinic’s data on this PC' }])

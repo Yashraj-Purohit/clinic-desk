@@ -77,7 +77,7 @@ export function BackupsPage() {
                 )}
               </>
             ) : (
-              <Text>Not set up. Plug in a USB drive kept for backups, then choose it here.</Text>
+              <Text>Not set up, so if this PC breaks, the backups are lost with it. Plug in a USB drive kept for backups, then choose it here.</Text>
             )}
             <Button variant="default" leftSection={<IconUsb size={18} />} loading={busy === 'folder'} onClick={() => void act('folder')}>
               {status.folder ? 'Choose another drive' : 'Choose the drive'}

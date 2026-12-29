@@ -193,7 +193,7 @@ export class Backups {
 
   private warning(folder: string | null, connected: boolean, lastCopy: string | null, now: Date): string | null {
     if (this.localProblem) return `The last backup failed: ${this.localProblem}. Please tell the administrator.`
-    if (!folder) return 'Backups are only on this PC. If it breaks, they are lost with it. An administrator can add a USB drive under Backups.'
+    if (!folder) return null // the user's choice: only the Backups page says there is no drive
     if (connected && this.folderProblem) return `The backup drive has a problem: ${this.folderProblem}. Please tell the administrator.`
     const late = lastCopy === null ? Infinity : now.getTime() - Date.parse(lastCopy)
     if (late <= DRIVE_LATE) return null
